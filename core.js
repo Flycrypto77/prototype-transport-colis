@@ -6,15 +6,13 @@
   const TRIP = { open: 'Disponible', assigned: 'À charger', picked_up: 'En route', delivered: 'Livré, à payer', paid: 'Payé' };
   const PAY = { pending: 'À payer', paid: 'Payé', refunded: 'Remboursé' };
   const METHOD = { cash: 'Espèces', card: 'Carte' };
-  const ZONE = { national: 'même pays', europe: 'entre pays d’Europe', maroc: 'Europe–Maroc' };
   /* iso : code du pays sur la carte. dial : indicatif téléphonique. */
   const COUNTRIES = {
     MA: { name: 'Maroc', eu: false, cur: 'MAD', dial: '212', iso: '504' }, FR: { name: 'France', eu: true, cur: 'EUR', dial: '33', iso: '250' },
     BE: { name: 'Belgique', eu: true, cur: 'EUR', dial: '32', iso: '056' }, ES: { name: 'Espagne', eu: true, cur: 'EUR', dial: '34', iso: '724' },
-    NL: { name: 'Pays-Bas', eu: true, cur: 'EUR', dial: '31', iso: '528' }, DE: { name: 'Allemagne', eu: true, cur: 'EUR', dial: '49', iso: '276' },
-    IT: { name: 'Italie', eu: true, cur: 'EUR', dial: '39', iso: '380' }, PT: { name: 'Portugal', eu: true, cur: 'EUR', dial: '351', iso: '620' },
-    LU: { name: 'Luxembourg', eu: true, cur: 'EUR', dial: '352', iso: '442' }, CH: { name: 'Suisse', eu: false, cur: 'EUR', dial: '41', iso: '756' },
-    GB: { name: 'Royaume-Uni', eu: false, cur: 'EUR', dial: '44', iso: '826' }
+    DE: { name: 'Allemagne', eu: true, cur: 'EUR', dial: '49', iso: '276' }, NL: { name: 'Pays-Bas', eu: true, cur: 'EUR', dial: '31', iso: '528' },
+    LU: { name: 'Luxembourg', eu: true, cur: 'EUR', dial: '352', iso: '442' }, GB: { name: 'Royaume-Uni', eu: false, cur: 'GBP', dial: '44', iso: '826' },
+    NO: { name: 'Norvège', eu: false, cur: 'NOK', dial: '47', iso: '578' }
   };
   const LATE_DAYS = 7;
 
@@ -35,30 +33,27 @@
   const live = (d, oid) => parcelsOf(d, oid).filter(s => s.status !== 'cancelled');
   const digits = t => String(t || '').replace(/\D/g, '');
 
-  /* ---- Prix : la grille est en euros, les agences marocaines encaissent en dirhams ---- */
+  /* ---- Prix au kilo, en euros. Chaque pays a son prix : entre deux pays, le plus cher s'applique.
+     Chaque agence encaisse dans sa monnaie, au taux de la page Tarifs. ---- */
   const volWeight = (l, w, h) => r2((l * w * h) / 5000);
-  const zone = (a, b) => (a.country === b.country ? 'national' : a.country === 'MA' || b.country === 'MA' ? 'maroc' : 'europe');
   function clientPrice(d, from, to, p) {
-    const vol = volWeight(p.length_cm, p.width_cm, p.height_cm);
-    const kg = Math.max(p.weight_kg, vol), z = zone(from, to), g = d.tariffs.client;
-    const row = g.rows.find(r => kg <= r.max), last = g.rows[g.rows.length - 1];
-    return { price: r2(row ? row[z] : last[z] + Math.ceil(kg - last.max) * g.extra[z]), kg, vol, zone: z };
+    const g = d.tariffs.client, vol = volWeight(p.length_cm, p.width_cm, p.height_cm), rate = Math.max(g.kg[from.country], g.kg[to.country]);
+    const kg = g.volume ? Math.max(p.weight_kg, vol) : p.weight_kg, price = r2(kg * rate);
+    return { price: Math.max(price, g.min), kg, vol, rate, min: price < g.min };
   }
   function proPrice(d, from, to, kg, m3) {
-    const p = d.tariffs.pro;
-    return r2((from.is_warehouse_hub || to.is_warehouse_hub ? p.hub : p.direct) + (zone(from, to) === 'maroc' ? p.sea : 0) + kg * p.kg + m3 * p.m3);
+    const p = d.tariffs.pro, sea = (from.country === 'MA') !== (to.country === 'MA');
+    return r2((from.is_warehouse_hub || to.is_warehouse_hub ? p.hub : p.direct) + (sea ? p.sea : 0) + kg * p.kg + m3 * p.m3);
   }
   const curOf = a => COUNTRIES[a.country].cur;
-  const local = (price, a, rate) => (curOf(a) === 'MAD' ? Math.ceil(price * rate) : price);
-  const localSum = (list, a, rate) => r2(list.reduce((n, s) => n + local(typeof s === 'number' ? s : s.client_price_paid, a, rate), 0));
-
-  /* Hors d'un même pays et hors Union européenne : contenu et valeur à déclarer. */
-  function customs(d, from, to) {
-    if (from.country === to.country || (COUNTRIES[from.country].eu && COUNTRIES[to.country].eu)) return null;
-    if (COUNTRIES[to.country].eu) return { limit: 45, cur: 'EUR', eur: 45 };
-    if (to.country === 'MA') return { limit: 1250, cur: 'MAD', eur: r2(1250 / d.tariffs.mad) };
-    return { limit: null };
+  /* Dirhams et couronnes : arrondis à l'unité supérieure. Livres : aux centimes. */
+  function local(price, a, fx) {
+    const c = curOf(a);
+    return c === 'EUR' ? price : c === 'GBP' ? r2(price * fx.GBP) : Math.ceil(r2(price * fx[c]));
   }
+  const localSum = (list, a, fx) => r2(list.reduce((n, s) => n + local(s.client_price_paid, a, fx), 0));
+  /* Trajets hors Union européenne : les agences de départ et d'arrivée font les formalités de douane. */
+  const customs = (from, to) => from.country !== to.country && !(COUNTRIES[from.country].eu && COUNTRIES[to.country].eu);
 
   /* ---- Où se trouve un colis ? (at_hub sert aussi aux retours en attente dans une agence) ---- */
   function placeOf(s) {
@@ -119,11 +114,10 @@
     if (!from || !to) return no('Agence manquante', 'Choisissez l’agence d’arrivée.');
     if (from.id === to.id) return no('Trajet impossible', 'Le départ et l’arrivée sont la même agence.');
     if (!f.parcels.length) return no('Ajoutez au moins un colis');
-    if (customs(d, from, to) && !(String(f.contents || '').trim() && f.declared_value > 0)) return no('Contenu et valeur à déclarer', `Obligatoires entre ${COUNTRIES[from.country].name} et ${COUNTRIES[to.country].name}.`);
     const a = saveCustomer(d, f.sender), b = saveCustomer(d, f.recipient), year = now(d).slice(0, 4);
     const o = {
       id: id('or'), order_code: `ENV-${year}-${pad(++d.seq.order, 5)}`, pickup_token: pickupToken(d), origin_agency_id: from.id, destination_agency_id: to.id,
-      sender_id: a.id, recipient_id: b.id, contents: String(f.contents || '').trim(), declared_value: f.declared_value || 0, rate: d.tariffs.mad,
+      sender_id: a.id, recipient_id: b.id, contents: String(f.contents || '').trim(), declared_value: f.declared_value || 0, fx: { ...d.tariffs.fx },
       payment_status: 'pending', created_by: userId, created_at: now(d)
     };
     d.orders.push(o);
@@ -144,7 +138,7 @@
   }
 
   /* ---- Caisse ---- */
-  function due(d, o, a) { return o.payment_status === 'pending' ? localSum(live(d, o.id), a, o.rate) : 0; }
+  function due(d, o, a) { return o.payment_status === 'pending' ? localSum(live(d, o.id), a, o.fx) : 0; }
   function payOrder(d, u, oid, method) {
     const o = order(d, oid), a = agency(d, u.agency_id), amount = due(d, o, a);
     if (o.payment_status !== 'pending') return no('Déjà réglé');
@@ -172,10 +166,10 @@
     detach(d, s); s.status = 'cancelled'; log(d, s, u.id, a.id, 'cancelled', reason);
     let text = 'Rien à rembourser.';
     if (o.payment_status === 'paid') {
-      const p = d.payments.find(x => x.order_id === o.id && x.amount > 0), at = agency(d, p.agency_id), amount = local(s.client_price_paid, at, o.rate);
+      const p = d.payments.find(x => x.order_id === o.id && x.amount > 0), at = agency(d, p.agency_id), amount = local(s.client_price_paid, at, o.fx);
       d.payments.push({ id: id('pa'), order_id: o.id, agency_id: a.id, user_id: u.id, method: p.method, currency: p.currency, amount: -amount, created_at: now(d) });
       if (!live(d, o.id).length) o.payment_status = 'refunded';
-      text = `À rembourser au client : ${amount} ${p.currency} (${METHOD[p.method].toLowerCase()}).`;
+      text = `À rembourser au client : ${String(amount).replace('.', ',')} ${{ EUR: '€', MAD: 'DH', GBP: '£', NOK: 'kr' }[p.currency]} (${METHOD[p.method].toLowerCase()}).`;
     }
     return yes(`${s.tracking_code} annulé`, text, { s });
   }
@@ -431,27 +425,30 @@
   function seed() {
     const A = (i, name, code, hub, address, postal_code, city, country, phone, hours) => ({ id: i, name, code, is_warehouse_hub: hub, address, postal_code, city, country, phone, hours });
     const d = {
-      v: 2, seq: { shipment: 117, trip: 0, order: 80 },
+      v: 3, seq: { shipment: 117, trip: 0, order: 80 },
       agencies: [
         A('a1', 'Paris Est', 'AG-01', false, '14 rue de la Démonstration', '75011', 'Paris', 'FR', '01 99 00 10 01', 'Lun–Sam 9h–19h'),
         A('a2', 'Casablanca Centre', 'AG-02', false, '28 boulevard de l’Exemple', '20000', 'Casablanca', 'MA', '+212 500 00 02', 'Lun–Sam 9h–19h'),
         A('a3', 'Bruxelles Midi', 'AG-03', false, '7 rue du Modèle', '1060', 'Bruxelles', 'BE', '+32 2 000 03', 'Lun–Sam 9h–18h'),
         A('a4', 'Barcelone Nord', 'AG-04', false, '31 calle Ejemplo', '08018', 'Barcelone', 'ES', '+34 900 00 04', 'Lun–Sam 9h–19h'),
         A('a5', 'Agadir Souss', 'AG-05', false, '3 avenue du Prototype', '80000', 'Agadir', 'MA', '+212 500 00 05', 'Lun–Sam 9h–19h'),
+        A('a6', 'Francfort Main', 'AG-06', false, '12 Beispielstrasse', '60311', 'Francfort', 'DE', '+49 69 000 06', 'Lun–Sam 9h–18h'),
+        A('a7', 'Amsterdam West', 'AG-07', false, '5 Voorbeeldstraat', '1055', 'Amsterdam', 'NL', '+31 20 000 07', 'Lun–Sam 9h–18h'),
+        A('a8', 'Luxembourg Gare', 'AG-08', false, '9 rue du Spécimen', '1616', 'Luxembourg', 'LU', '+352 00 00 08', 'Lun–Ven 9h–18h'),
+        A('a9', 'Londres Sud', 'AG-09', false, '21 Sample Street', 'SE1', 'Londres', 'GB', '+44 20 7946 0009', 'Lun–Sam 9h–18h'),
+        A('a10', 'Oslo Centre', 'AG-10', false, '3 Eksempelgata', '0150', 'Oslo', 'NO', '+47 00 00 10', 'Lun–Ven 9h–17h'),
         A('h1', 'Entrepôt Tanger', 'HUB-01', true, 'Zone logistique, quai 3', '90000', 'Tanger', 'MA', '+212 500 00 01', 'Lun–Sam 6h–22h')
       ],
       users: [
         { id: 'u0', role: 'admin', name: 'Admin démo', email: 'admin@exemple.fr', phone: '', agency_id: null, company_name: null },
-        ...[['u1', 'Paris', 'a1'], ['u2', 'Casablanca', 'a2'], ['u3', 'entrepôt', 'h1'], ['u4', 'Bruxelles', 'a3'], ['u5', 'Barcelone', 'a4'], ['u6', 'Agadir', 'a5']].map(([i, n, a]) => ({ id: i, role: 'agent', name: 'Agent ' + n, email: '', phone: '', agency_id: a, company_name: null })),
+        ...[['u1', 'Paris', 'a1'], ['u2', 'Casablanca', 'a2'], ['u3', 'entrepôt', 'h1'], ['u4', 'Bruxelles', 'a3'], ['u5', 'Barcelone', 'a4'], ['u6', 'Agadir', 'a5'], ['u7', 'Francfort', 'a6'], ['u8', 'Amsterdam', 'a7'], ['u9', 'Luxembourg', 'a8'], ['u10', 'Londres', 'a9'], ['u11', 'Oslo', 'a10']].map(([i, n, a]) => ({ id: i, role: 'agent', name: 'Agent ' + n, email: '', phone: '', agency_id: a, company_name: null })),
         { id: 'c1', role: 'carrier', name: 'Transporteur démo', email: 'pro@exemple.fr', phone: '06 39 98 40 04', agency_id: null, company_name: 'Transports Exemple' }
       ],
       tariffs: {
-        mad: 10.8,
-        client: {
-          rows: [{ max: 2, national: 6.9, europe: 9.9, maroc: 14 }, { max: 5, national: 9.9, europe: 14.9, maroc: 22 }, { max: 10, national: 14.9, europe: 22, maroc: 35 }, { max: 20, national: 22, europe: 34, maroc: 59 }, { max: 30, national: 29, europe: 45, maroc: 82 }],
-          extra: { national: 0.9, europe: 1.3, maroc: 2.5 }
-        },
-        pro: { hub: 8, direct: 20, sea: 15, kg: 0.6, m3: 18 }
+        fx: { MAD: 10.95, GBP: 0.84, NOK: 10.7 },
+        client: { kg: { MA: 2, ES: 2, FR: 2, BE: 2, DE: 2, NL: 3, LU: 3, GB: 4, NO: 4 }, min: 0, volume: false },
+        todo: ['NL', 'LU', 'GB', 'NO'],
+        pro: { hub: 3, direct: 6, sea: 4, kg: 0.35, m3: 5 }
       },
       customers: [], orders: [], payments: [], shipments: [], trips: [], trip_shipments: [], scan_logs: [], notifications: []
     };
@@ -496,9 +493,24 @@
     return d;
   }
 
+  /* Garde les essais faits avec la version précédente : nouveaux tarifs et nouveaux sites en plus. */
+  function migrate(d) {
+    if (d?.v === 3) return d;
+    if (d?.v !== 2 || d.agencies.some(a => !COUNTRIES[a.country])) return seed();
+    const s = seed();
+    d.tariffs = s.tariffs; d.v = 3;
+    d.orders.forEach(o => { o.fx = { ...s.tariffs.fx, MAD: o.rate }; delete o.rate; });
+    for (const a of s.agencies) if (!d.agencies.some(x => x.id === a.id)) {
+      let n = +a.code.slice(3), code = a.code;
+      while (d.agencies.some(x => x.code === code)) code = 'AG-' + pad(++n, 2);
+      d.agencies.push({ ...a, code }); d.users.push(s.users.find(u => u.agency_id === a.id));
+    }
+    return d;
+  }
+
   root.Core = {
-    ACTIVE, STATUS, TRIP, PAY, METHOD, ZONE, COUNTRIES, LATE_DAYS, r2, digits, agency, user, trip, order, parcel, parcelsOf, live, volWeight, clientPrice, proPrice, curOf, local, localSum, customs, label, owner, placeOf, stockOf, linkOf, lottable, late, daysHere, totals, tripParcels, find, findOrder,
+    ACTIVE, STATUS, TRIP, PAY, METHOD, COUNTRIES, LATE_DAYS, r2, digits, agency, user, trip, order, parcel, parcelsOf, live, volWeight, clientPrice, proPrice, curOf, local, localSum, customs, label, owner, placeOf, stockOf, linkOf, lottable, late, daysHere, totals, tripParcels, find, findOrder,
     searchCustomers, usualRecipients, createOrder, due, payOrder, cancelParcel, editContact, report, foundHere, closeIncident, createTrip, cancelTrip, takeTrip, releaseTrip, carrierLoad, departPartial, carrierDrop, validateDrop, payTrip,
-    scanDeparture, scanHub, scanArrival, whatsapp, checkPickup, confirmPickup, carrierTrips, publicView, flows, costs, seed
+    scanDeparture, scanHub, scanArrival, whatsapp, checkPickup, confirmPickup, carrierTrips, publicView, flows, costs, seed, migrate
   };
 })(globalThis);

@@ -6,7 +6,8 @@ const { useState, useEffect, useRef, useMemo } = React;
 const APP_NAME = 'Votre enseigne';
 
 const eur = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);
-const money = (n, cur) => (cur === 'EUR' ? eur(n) : `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n)} DH`);
+const SIGN = { EUR: '€', MAD: 'DH', GBP: '£', NOK: 'kr' };
+const money = (n, cur) => (cur === 'EUR' ? eur(n) : `${new Intl.NumberFormat('fr-FR', cur === 'GBP' ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 }).format(n)}\u00a0${SIGN[cur]}`);
 const dec = (n, k = 2) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: k }).format(n);
 const when = t => t ? new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(t)) : '—';
 const day = t => new Intl.DateTimeFormat('fr-FR').format(new Date(t));
@@ -108,8 +109,8 @@ async function saveFile(filename, blob) {
 function receiptLines(d, o) {
   const pay = d.payments.find(p => p.order_id === o.id && p.amount > 0), at = Core.agency(d, pay ? pay.agency_id : o.origin_agency_id), cur = Core.curOf(at), list = Core.live(d, o.id), to = Core.agency(d, o.destination_agency_id);
   return {
-    head: `${o.order_code} · ${day(o.created_at)}`, rows: list.map(s => [`${s.tracking_code}, ${dec(s.weight_kg)} kg`, money(Core.local(s.client_price_paid, at, o.rate), cur)]),
-    total: [o.payment_status === 'pending' ? 'À payer au retrait' : `Payé${pay ? ' (' + Core.METHOD[pay.method].toLowerCase() + ')' : ''}`, money(Core.localSum(list, at, o.rate), cur)], foot: `Retrait : ${to.name}, ${to.city}`
+    head: `${o.order_code} · ${day(o.created_at)}`, rows: list.map(s => [`${s.tracking_code}, ${dec(s.weight_kg)} kg`, money(Core.local(s.client_price_paid, at, o.fx), cur)]),
+    total: [o.payment_status === 'pending' ? 'À payer au retrait' : `Payé${pay ? ' (' + Core.METHOD[pay.method].toLowerCase() + ')' : ''}`, money(Core.localSum(list, at, o.fx), cur)], foot: `Retrait : ${to.name}, ${to.city}`
   };
 }
 const Ticket = ({ d, o }) => {
@@ -129,29 +130,37 @@ function PrintModal({ d, o, only, close }) {
 const printBox = () => document.getElementById('print') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'print' }));
 
 /* ---- Carte : les agences se placent d'après leur ville (voir carte.js) ---- */
+/* Un seul trait par liaison, aller et retour additionnés. */
+const bothWays = list => Object.values(list.reduce((m, f) => { const k = [f.from, f.to].sort().join(); m[k] = m[k] ? { ...m[k], n: m[k].n + f.n } : f; return m; }, {}));
 function NetMap({ d, live, pick, sel }) {
   const box = useRef(), [w, setW] = useState(560);
   useEffect(() => { const ro = new ResizeObserver(() => setW(box.current.clientWidth || 560)); ro.observe(box.current); return () => ro.disconnect(); }, []);
-  const k = CARTE.w / w, fs = 14 * k, served = new Set(d.agencies.map(a => Core.COUNTRIES[a.country].iso)), used = {};
+  const k = CARTE.w / w, fs = (w < 420 ? 12.5 : 14) * k, served = new Set(d.agencies.map(a => Core.COUNTRIES[a.country].iso)), used = {};
   const pts = d.agencies.filter(a => CARTE.cities[a.city]).map(a => { const c = CARTE.cities[a.city], n = used[a.city] = (used[a.city] || 0) + 1; return { a, x: c[1] + (n - 1) * 12 * k, y: c[2] + (n - 1) * 12 * k }; });
   const at = i => pts.find(p => p.a.id === i), hub = pts.find(p => p.a.is_warehouse_hub);
-  const lines = (live ? Core.flows(d) : hub ? pts.filter(p => p !== hub).map(p => ({ from: p.a.id, to: hub.a.id })) : []).map(f => ({ ...f, p: at(f.from), q: at(f.to) })).filter(f => f.p && f.q);
+  const lines = (live ? bothWays(Core.flows(d)) : hub ? pts.filter(p => p !== hub).map(p => ({ from: p.a.id, to: hub.a.id })) : []).map(f => ({ ...f, p: at(f.from), q: at(f.to) })).filter(f => f.p && f.q);
   const mid = f => [(f.p.x + f.q.x) / 2 - (f.q.y - f.p.y) * 0.14, (f.p.y + f.q.y) / 2 + (f.q.x - f.p.x) * 0.14];
-  /* Chaque nom prend la première place libre autour de son point. */
-  const boxes = pts.map(p => [p.x - 8 * k, p.y - 8 * k, p.x + 8 * k, p.y + 8 * k]);
-  const names = pts.map(p => {
-    const text = live ? `${p.a.code} · ${Core.stockOf(d, p.a.id).length}` : p.a.city, W = text.length * fs * 0.56, g = 11 * k;
-    const opts = [[p.x + g, p.y + fs * 0.35], [p.x - g - W, p.y + fs * 0.35], [p.x - W / 2, p.y - g], [p.x - W / 2, p.y + g + fs * 0.75]];
-    const free = ([x, y]) => x > 2 && x + W < CARTE.w - 2 && y < CARTE.h - 2 && !boxes.some(b => x < b[2] && x + W > b[0] && y - fs < b[3] && y + fs * 0.2 > b[1]);
-    const o = opts.find(free) || opts[0]; boxes.push([o[0], o[1] - fs, o[0] + W, o[1] + fs * 0.2]); return { p, text, x: o[0], y: o[1] };
-  });
+  const spot = f => { const m = mid(f), t = 0.5, B = (a, b, c) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c; return [B(f.p.x, m[0], f.q.x), B(f.p.y, m[1], f.q.y)]; };
+  /* Chaque nom prend la première place libre autour de son point ; on essaie plusieurs ordres et on garde le meilleur. */
+  const place = order => {
+    let miss = 0; const boxes = pts.map(p => [p.x - 7 * k, p.y - 7 * k, p.x + 7 * k, p.y + 7 * k]);
+    if (live) lines.forEach(f => { const [x, y] = spot(f); boxes.push([x - 12 * k, y - 12 * k, x + 12 * k, y + 12 * k]); });
+    const names = order.map(p => {
+      const text = live ? `${p.a.code} · ${Core.stockOf(d, p.a.id).length}` : p.a.city, W = text.length * fs * 0.56, g = 10 * k, r = p.x + g, l = p.x - g - W, c = p.x - W / 2, h = fs * 0.35;
+      const opts = [[r, p.y + h], [l, p.y + h], [c, p.y - g], [c, p.y + g + fs * 0.75], [r - 3 * k, p.y - fs * 0.45], [r - 3 * k, p.y + fs * 1.15], [l + 3 * k, p.y - fs * 0.45], [l + 3 * k, p.y + fs * 1.15]];
+      const free = ([x, y]) => x > 2 && x + W < CARTE.w - 2 && y - fs > 0 && y < CARTE.h - 2 && !boxes.some(b => x < b[2] && x + W > b[0] && y - fs * 0.8 < b[3] && y + fs * 0.15 > b[1]);
+      const o = opts.find(free) || (miss++, opts[0]); boxes.push([o[0], o[1] - fs * 0.8, o[0] + W, o[1] + fs * 0.15]); return { p, text, x: o[0], y: o[1] };
+    });
+    return { miss, names };
+  };
+  const names = [[...pts], [...pts].sort((a, b) => b.x - a.x), [...pts].sort((a, b) => a.y - b.y), [...pts].sort((a, b) => b.y - a.y), [...pts].sort((a, b) => a.x - b.x)].map(place).reduce((a, b) => (b.miss < a.miss ? b : a)).names;
   const off = d.agencies.filter(a => !CARTE.cities[a.city]);
   return html`<div class="map" ref=${box}><svg viewBox=${`0 0 ${CARTE.w} ${CARTE.h}`} role="img" aria-label=${`Carte de l’Europe et du Maroc avec les sites : ${pts.map(p => p.a.city).join(', ')}`}>
     ${CARTE.lands.map(([iso, path]) => html`<path key=${iso + path.slice(0, 9)} class=${served.has(iso) ? 'land on' : 'land'} d=${path}/>`)}
     ${lines.map((f, i) => { const m = mid(f); return html`<path key=${i} class=${live ? 'way live' : 'way'} strokeWidth=${(live ? 3 : 2) * k} strokeDasharray=${live ? null : `${6 * k} ${5 * k}`} d=${`M${f.p.x} ${f.p.y}Q${m[0]} ${m[1]} ${f.q.x} ${f.q.y}`}/>`; })}
     ${pts.map(p => { const r = (p.a.id === sel ? 9 : 6.5) * k; return html`<g key=${p.a.id} class=${p.a.is_warehouse_hub ? 'pt hub' : 'pt'} strokeWidth=${2 * k} onClick=${() => pick?.(p.a.id)}>${p.a.is_warehouse_hub ? html`<rect x=${p.x - r} y=${p.y - r} width=${2 * r} height=${2 * r}/>` : html`<circle cx=${p.x} cy=${p.y} r=${r}/>`}</g>`; })}
     ${names.map(n => html`<text key=${n.p.a.id} x=${n.x} y=${n.y} fontSize=${fs} strokeWidth=${4 * k}>${n.text}</text>`)}
-    ${live ? lines.map((f, i) => { const m = mid(f), t = 0.34, B = (a, b, c) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c, x = B(f.p.x, m[0], f.q.x), y = B(f.p.y, m[1], f.q.y); return html`<g key=${'n' + i} class="flow"><circle cx=${x} cy=${y} r=${12 * k}/><text x=${x} y=${y + fs * 0.35} fontSize=${fs} textAnchor="middle">${f.n}</text></g>`; }) : null}
+    ${live ? lines.map((f, i) => { const [x, y] = spot(f); return html`<g key=${'n' + i} class="flow"><circle cx=${x} cy=${y} r=${12 * k}/><text x=${x} y=${y + fs * 0.35} fontSize=${fs} textAnchor="middle">${f.n}</text></g>`; }) : null}
   </svg>${off.length ? html`<small>Hors carte : ${off.map(a => `${a.code} (${a.city})`).join(', ')}</small>` : null}</div>`;
 }
 

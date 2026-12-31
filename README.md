@@ -2,7 +2,7 @@
 
 Prototype interactif en React pour tester quatre espaces : suivi client, agence / entrepôt, transporteur et administration.
 
-Le nom « Votre enseigne », les couleurs, les agences, les tarifs et le taux du dirham sont provisoires. Toutes les données sont fictives.
+Le nom « Votre enseigne », les couleurs, les agences, les tarifs et les taux de change sont provisoires. Toutes les données sont fictives.
 
 ## Parcours à essayer
 
@@ -11,7 +11,8 @@ Le nom « Votre enseigne », les couleurs, les agences, les tarifs et le taux du
 3. **Transporteur** : prendre le lot, scanner le chargement, puis scanner et valider le dépôt.
 4. **Agence, Scanner** : agent entrepôt (Dispatch, puis Départ), puis agent Casablanca (Arrivée, puis Retrait client).
 5. **Imprévus** : ouvrir un colis depuis Stock ou Envois pour l'annuler, le corriger, ou signaler un problème.
-6. **Agence, Caisse** : encaissements et remboursements du jour, en euros ou en dirhams.
+6. **Agence, Caisse** : encaissements et remboursements du jour, dans la monnaie de l'agence.
+7. **Admin, Tarifs** : prix au kilo par pays, prix minimum, taux de change.
 
 Des boutons simulent les scans si vous n'avez pas de douchette.
 
@@ -19,7 +20,7 @@ Des boutons simulent les scans si vous n'avez pas de douchette.
 
 - Les données restent dans le navigateur de chaque personne : rien n'est partagé entre appareils.
 - Il n'y a pas de vraie connexion ni de serveur. Les notifications sont simulées ; WhatsApp s'ouvre avec un message prêt, que l'agent envoie lui-même.
-- Le contenu et la valeur déclarés sont enregistrés, mais aucun document de douane n'est produit.
+- Les formalités de douane sont faites par les agences de départ et d'arrivée, en dehors de l'application. Le contenu et la valeur sont des notes facultatives.
 - N'y saisissez pas de vraies informations de clients.
 
 ## Fichiers
