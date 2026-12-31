@@ -1,23 +1,11 @@
-/* STYLES À COMPARER : chaque bloc règle couleurs, polices et arrondis. Une fois le choix fait, n'en garder qu'un. light-dark(clair, sombre) */
+/* STYLE ZELLIGE : couleurs, polices et arrondis de toute l'application. light-dark(clair, sombre) */
 :root{color-scheme:light dark;
 --ok:light-dark(#17663f,#8fdcb2);--ok-bg:light-dark(#e2f3ea,#143524);--warn:light-dark(#7a4a00,#ffd08a);--warn-bg:light-dark(#fff0d1,#3d2b0b);--err:light-dark(#a01225,#ffacb5);--err-bg:light-dark(#fde6e8,#43161d);
---on-brand:#fff;--on-bar:#fff;--field:var(--bg)}
-[data-style=majorelle]{--brand:#2b27cf;--brand-deep:#1f1ba6;--accent:light-dark(#2b27cf,#b7b5ff);--top:#2b27cf;--on-top:#fff;--mark:#f4dc4f;--bar:#15133f;
---bg:light-dark(#fff,#0e0d1f);--zone:light-dark(#f2f1fc,#1a1936);--card:light-dark(#fff,#1a1936);--ink:light-dark(#15133f,#f2f2fb);--soft:light-dark(#575679,#b4b3d1);--line:light-dark(#dddcef,#37355f);
---sky1:#ffe9a8;--sky2:#ffb98f;--sun:#fffbe6;--sea:#4a47e6;--hill:#1f1ba6;--stone1:#f4dc4f;--stone2:#fff;--cab:#f4dc4f;--leaf:#15133f;--road:#15133f;
---r:14px;--rb:999px;--hw:700;--ls:-.03em;--head:"Schibsted Grotesk",Arial,sans-serif;--text:"Schibsted Grotesk",Arial,sans-serif}
-[data-style=zellige]{--brand:#0d4a3c;--brand-deep:#08352b;--accent:light-dark(#0d5a48,#90d8c0);--top:light-dark(#fff,#0a1512);--on-top:light-dark(#10231d,#eef3ef);--mark:#c49545;--bar:#0b2a23;
+--on-brand:#fff;--on-bar:#fff;--field:var(--bg);
+--brand:#0d4a3c;--brand-deep:#08352b;--accent:light-dark(#0d5a48,#90d8c0);--top:light-dark(#fff,#0a1512);--on-top:light-dark(#10231d,#eef3ef);--mark:#c49545;--bar:#0b2a23;
 --bg:light-dark(#fff,#0a1512);--zone:light-dark(#f1f5f2,#13231e);--card:light-dark(#fff,#13231e);--ink:light-dark(#10231d,#eef3ef);--soft:light-dark(#50635b,#abbdb5);--line:light-dark(#d6dfd9,#2c413a);
 --sky1:#fbf0d6;--sky2:#e6c583;--sun:#fffaf0;--sea:#2f7d6a;--hill:#0b3a2f;--stone1:#c49545;--stone2:#f6ecd8;--cab:#c49545;--leaf:#0b2a23;--road:#071f19;
 --r:3px;--rb:3px;--hw:400;--ls:-.005em;--head:Marcellus,Georgia,serif;--text:Mulish,Arial,sans-serif}
-[data-style=rose]{--brand:#5b1231;--brand-deep:#420a22;--accent:light-dark(#8c1d4a,#f6b3c8);--top:#5b1231;--on-top:#fff;--mark:#f3bfae;--bar:#2c0a19;
---bg:light-dark(#fff,#170a10);--zone:light-dark(#fbf1ee,#29141e);--card:light-dark(#fff,#29141e);--ink:light-dark(#2c0a19,#f9eef1);--soft:light-dark(#735361,#cdb0bb);--line:light-dark(#eddbd6,#4c2d3e);
---sky1:#fde6dc;--sky2:#f09f8b;--sun:#fff6ef;--sea:#a53a5f;--hill:#74183f;--stone1:#f3bfae;--stone2:#8c2a52;--cab:#f3bfae;--leaf:#2c0a19;--road:#2c0a19;
---r:0px;--rb:999px;--hw:500;--ls:-.015em;--head:"Bodoni Moda",Didot,Georgia,serif;--text:"DM Sans",Arial,sans-serif}
-[data-style=actuel]{--brand:#c23b13;--brand-deep:#9d2d0c;--accent:light-dark(#b93610,#ff8a62);--top:#1d2023;--on-top:#fff;--mark:#ff9a6b;--bar:#1d2023;
---bg:light-dark(#fff,#131517);--zone:light-dark(#f3f2f0,#1c1f22);--card:light-dark(#fff,#1c1f22);--ink:light-dark(#1d2023,#f1efec);--soft:light-dark(#5a5f64,#a9adb1);--line:light-dark(#d9d7d3,#34383c);
---sky1:#ffe4c9;--sky2:#ffae7d;--sun:#fff8ee;--sea:#8d290c;--hill:#7a2309;--stone1:#fff;--stone2:#e2764f;--cab:#2d3236;--leaf:#1d2023;--road:#1d2023;
---r:6px;--rb:6px;--hw:700;--ls:0em;--head:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;--text:Barlow,Arial,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--text);overflow-x:clip}
@@ -44,7 +32,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--brand);margin:0}
 fieldset{border:0;margin:0;padding:0}legend{font:var(--hw) 21px/1.2 var(--head);padding:0;margin-bottom:12px}
 
 /* En-tête */
-.top{background:var(--top);color:var(--on-top);position:relative;z-index:5}[data-style=zellige] .top{border-bottom:1px solid var(--line)}.top .wrap{display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap}
+.top{background:var(--top);color:var(--on-top);position:relative;z-index:5}.top{border-bottom:1px solid var(--line)}.top .wrap{display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font:var(--hw) 21px/1 var(--head);padding-block:14px;color:inherit;text-decoration:none}
 .spaces{display:flex;overflow-x:auto;margin-inline-start:auto}
 .spaces a{color:inherit;text-decoration:none;padding:17px 14px 13px;border-bottom:4px solid transparent;font-weight:500;white-space:nowrap}.spaces a[aria-current]{border-color:var(--mark);font-weight:700}
@@ -63,8 +51,9 @@ main{padding-block:28px 64px}
 .track{background:var(--bg);color:var(--ink);padding:10px;border-radius:calc(var(--r) + 8px);display:grid;gap:8px;box-shadow:0 18px 50px #0003}.track form{display:flex;gap:8px;flex-wrap:wrap}.track input{flex:1 1 200px;width:auto;border-color:transparent!important;min-height:52px;font-size:18px!important}.track .btn{min-height:52px;padding-inline:26px}.track small{padding:0 12px 6px}
 @media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero .say{padding-bottom:18px;gap:20px}.hero .lead{font-size:17px}.hero svg{max-width:520px;margin-inline:auto}.spaces{margin-inline:-14px;width:calc(100% + 28px)}.top .wrap{gap:0}.logo{padding-bottom:4px}}
 .foot{position:relative;background:var(--bar);color:var(--on-bar);overflow:hidden}.foot .wrap{position:relative;display:flex;flex-wrap:wrap;gap:20px 48px;justify-content:space-between;align-items:center;padding-block:36px}.foot nav{display:flex;flex-wrap:wrap;gap:4px 24px}.foot a{color:inherit;padding-block:10px}.foot .logo{text-decoration:none}
-/* Comparateur de styles, à retirer une fois le choix fait */
-.styles{background:var(--bar);color:var(--on-bar);font-size:14px}.styles .wrap{display:flex;gap:8px;align-items:center;overflow-x:auto;padding-block:6px}.styles span{flex:none;margin-inline-end:6px}.styles button{flex:none;display:flex;gap:8px;align-items:center;min-height:44px;padding:4px 14px;border:1px solid #fff6;border-radius:999px;background:none;color:inherit;cursor:pointer;font-weight:600;font-size:14px}.styles button[aria-pressed=true]{background:#fff;color:#17120f}@media(max-width:760px){.styles span{display:none}.styles .wrap{gap:6px}.styles button{padding:4px 10px;gap:6px}.styles button i{width:18px}}.styles i{width:26px;height:16px;border-radius:8px;border:1px solid #fff8;flex:none}
+/* Essai de noms, à retirer une fois le nom choisi */
+.names{background:var(--bar);color:var(--on-bar);font-size:14px}.names .wrap{display:flex;gap:8px;align-items:center;overflow-x:auto;padding-block:6px}.names span{flex:none;margin-inline-end:4px}.names button{flex:none;min-height:44px;padding:4px 14px;border:1px solid #fff6;border-radius:var(--rb);background:none;color:inherit;cursor:pointer;font-weight:600;font-size:14px}.names button[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#17120f}.names input{flex:0 0 190px;width:190px!important;min-height:44px!important;background:#fff;color:#10231d;border-radius:var(--rb)}
+@media(max-width:760px){.names span{display:none}.names .wrap{gap:6px}}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;list-style:none;padding:0;margin:0}
 .steps li{border-top:8px solid var(--line);padding-top:8px;font-weight:500;color:var(--soft);font-size:15px;line-height:1.25;overflow-wrap:anywhere}.steps .done{border-color:var(--brand);color:var(--ink)}.steps .now{font-weight:700}
 .hist{list-style:none;margin:0;padding:0}.hist li{display:grid;grid-template-columns:9.5em 1fr;gap:4px 16px;padding:11px 0;border-top:1px solid var(--line)}

@@ -2,7 +2,7 @@
 
 Prototype interactif en React. La page principale est destinée aux particuliers : suivi, calcul de prix et carte des agences. Le **menu** donne accès à l'**espace professionnel** : agence ou entrepôt, transporteur, administration.
 
-Le nom « Votre enseigne », les couleurs, les agences, les tarifs et les taux de change sont provisoires. Toutes les données sont fictives.
+Le nom « Votre enseigne », les agences, les tarifs et les taux de change sont provisoires. Toutes les données sont fictives.
 
 ## Parcours à essayer
 
@@ -18,9 +18,9 @@ Les étapes 1 à 7 commencent par **Menu, Espace professionnel**.
 
 Le téléphone sert de lecteur (bouton « Scanner avec le téléphone »). Une douchette USB marche aussi, et des boutons simulent les scans.
 
-## Comparer les styles
+## Essayer un nom
 
-Le bandeau du haut change le style sur toutes les pages. Liens directs : `?style=majorelle`, `?style=zellige`, `?style=rose`, `?style=actuel`. Une fois le choix fait, supprimer les autres blocs dans `styles.css` et `StyleBar` dans `app.js`.
+Le bandeau du haut change le nom partout, reçus compris. Lien direct : `?nom=Qantara`. Une fois le nom choisi, l'écrire dans `ui.js` (`APP_NAME`) et retirer `NameBar` de `app.js`.
 
 ## Limites
 
@@ -34,7 +34,7 @@ Le bandeau du haut change le style sur toutes les pages. Liens directs : `?style
 | Fichier | Contenu |
 | --- | --- |
 | `index.html` | Page et bibliothèques |
-| `styles.css` | Styles (premiers blocs) et mise en page |
+| `styles.css` | Style Zellige (premier bloc) et mise en page |
 | `core.js` | Règles métier : prix, caisse, statuts, scans, lots, imprévus, droits par rôle |
 | `carte.js` | Fond de carte (Natural Earth, domaine public) et position des villes |
 | `ui.js` | Nom de l'application, étiquette, reçu, QR codes, scan, carte |

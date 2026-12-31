@@ -357,12 +357,12 @@ function ProDoor({ d, who, enter }) {
 }
 
 const Foot = () => html`<footer class="foot motif"><div class="wrap"><${Logo} href="#client" foot/><nav aria-label="Pied de page">${PUBLIC.map(([k, t]) => html`<a key=${k} href=${'#' + k}>${t}</a>`)}<a href="#pro">Espace professionnel</a></nav></div></footer>`;
-/* Comparateur, à retirer une fois le style choisi. */
-const STYLES = [['majorelle', 'Majorelle', '#2b27cf', '#f4dc4f'], ['zellige', 'Zellige', '#0d4a3c', '#c49545'], ['rose', 'Rose', '#5b1231', '#f3bfae'], ['actuel', 'Premier', '#c23b13', '#1d2023']];
-function StyleBar() {
-  const root = document.documentElement, [on, setOn] = useState(root.dataset.style);
-  const pick = k => { root.dataset.style = k; setOn(k); try { localStorage.setItem('rc-style', k); } catch { /* stockage indisponible */ } };
-  return html`<div class="styles"><div class="wrap"><span>Comparer les styles</span>${STYLES.map(([k, t, a, b]) => html`<button key=${k} aria-pressed=${on === k} onClick=${() => pick(k)}><i style=${{ background: `linear-gradient(90deg, ${a} 60%, ${b} 60%)` }}></i>${t}</button>`)}</div></div>`;
+/* Essai de noms, à retirer une fois le nom choisi. */
+const NAMES = ['Qantara', 'Jisr', 'Dar à Dar', 'Bab Express'];
+function NameBar({ changed }) {
+  const [own, setOwn] = useState(NAMES.includes(APP_NAME) || APP_NAME === NO_NAME ? '' : APP_NAME);
+  const pick = n => { APP_NAME = cleanName(n) || NO_NAME; try { localStorage.setItem('rc-nom', APP_NAME === NO_NAME ? '' : APP_NAME); } catch { /* stockage indisponible */ } changed(x => x + 1); };
+  return html`<div class="names"><div class="wrap"><span>Essayer un nom</span>${NAMES.map(n => html`<button key=${n} aria-pressed=${APP_NAME === n} onClick=${() => { setOwn(''); pick(n); }}>${n}</button>`)}<input id="own-name" value=${own} maxLength="24" placeholder="Votre idée" aria-label="Votre idée de nom" autoComplete="off" onInput=${e => { setOwn(e.target.value); pick(e.target.value); }}/></div></div>`;
 }
 
 /* ================= APPLICATION ================= */
@@ -373,6 +373,7 @@ const VIEWS = {
 };
 const readHash = () => { const [a, b] = location.hash.slice(1).split('-'); const v = VIEWS[a]; return v ? [a, v.some(x => x[0] === b) ? b : v[0][0]] : a === 'pro' ? ['pro', ''] : ['client', PUBLIC.some(x => x[0] === `client-${b}`) ? b : '']; };
 function App() {
+  const [, setNamed] = useState(0);
   const [d, setD] = useState(() => { const s = store.get(KEY, null); return C.migrate(s); }), cur = useRef(d);
   const [[space, tab], setR] = useState(readHash), [who, setWho] = useState(() => store.get('rc-who', {})), [toast, setToast] = useState(null), [modal, setModal] = useState(null);
   useEffect(() => { const h = () => { setR(readHash()); setModal(null); setToast(null); if (!readHash()[1] || readHash()[0] !== 'client') scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
@@ -388,7 +389,7 @@ function App() {
   if (space === 'agence') body = { guichet: () => html`<${Desk} key=${u.id} d=${d} act=${act} u=${u} print=${label}/>`, caisse: () => html`<${Till} key=${u.id} d=${d} u=${u}/>`, scan: () => html`<${Scan} key=${u.id} d=${d} act=${act} u=${u}/>`, stock: () => html`<${Stock} key=${u.id} d=${d} act=${act} u=${u} open=${open}/>`, envois: () => html`<${Shipments} key=${u.id} d=${d} u=${u} open=${open}/>`, lots: () => html`<${Trips} d=${d} act=${act} from=${u.agency_id}/>` }[tab]();
   else if (space === 'transporteur') { const trips = C.carrierTrips(d, u.id); body = html`<${{ bourse: Market, tournee: Tour, historique: History }[tab]} trips=${trips} act=${act} u=${u}/>`; }
   else if (space === 'admin') body = { synthese: () => html`<${Overview} d=${d} reset=${() => { put(C.seed()); setToast({ tone: 'ok', title: 'Démonstration rechargée' }); }}/>`, colis: () => html`<${Shipments} d=${d} all open=${open}/>`, missions: () => html`<${Trips} d=${d} act=${act} admin/>`, agences: () => html`<${Agencies} d=${d} act=${act}/>`, tarifs: () => html`<${Tariffs} d=${d} act=${act}/>`, journal: () => html`<${Journal} d=${d}/>` }[tab]();
-  return html`<${StyleBar}/>${space === 'client' ? html`<${PublicHead} page=${tab ? 'client-' + tab : 'client'}/>` : html`<${ProHead} inside=${space !== 'pro'}/>`}
+  return html`<${NameBar} changed=${setNamed}/>${space === 'client' ? html`<${PublicHead} page=${tab ? 'client-' + tab : 'client'}/>` : html`<${ProHead} inside=${space !== 'pro'}/>`}
     ${role ? html`<div class="who"><div class="wrap"><b>${role === 'agent' ? `${ag(d, u.agency_id).name} · ${ag(d, u.agency_id).code}` : u.company_name}</b><label htmlFor="who">Connecté en tant que<select id="who" value=${u.id} onChange=${e => { const n = { ...who, [space]: e.target.value }; setWho(n); store.set('rc-who', n); }}>${list.map(x => html`<option key=${x.id} value=${x.id}>${x.name}${x.agency_id ? ` (${ag(d, x.agency_id).code})` : ''}</option>`)}</select></label></div></div>` : null}
     ${VIEWS[space] ? html`<${Tabs} base=${space} items=${VIEWS[space]} cur=${tab}/><main class="wrap">${body}</main>` : space === 'pro' ? html`<${ProDoor} d=${d} who=${who} enter=${(k, id) => { if (id) { const n = { ...who, [k]: id }; setWho(n); store.set('rc-who', n); } location.hash = k; }}/>` : html`<${Client} d=${d}/><${Foot}/>`}
     ${modal?.k === 'parcel' ? html`<${ParcelModal} d=${d} act=${act} sid=${modal.id} key=${modal.id} u=${space === 'agence' ? u : null} close=${() => setModal(null)} print=${label}/>` : null}

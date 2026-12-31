@@ -5,16 +5,10 @@
 <title>Relais de colis inter-agences</title>
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&family=Schibsted+Grotesk:wght@400..800&family=Marcellus&family=Mulish:wght@400..800&family=Bodoni+Moda:opsz,wght@6..96,500..700&family=DM+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mulish:wght@400..800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<script>
-/* Style affiché : celui du lien (?style=zellige), sinon le dernier choisi, sinon Majorelle. */
-{ const ok = ['majorelle', 'zellige', 'rose', 'actuel'], q = new URLSearchParams(location.search).get('style'); let s = q;
-  if (!ok.includes(s)) { try { s = localStorage.getItem('rc-style'); } catch { s = null; } }
-  document.documentElement.dataset.style = ok.includes(s) ? s : ok[0]; }
-</script>
 <div id="app"><p class="wait">Chargement de l’application…</p></div>
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>

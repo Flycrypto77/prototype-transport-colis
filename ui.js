@@ -2,8 +2,10 @@
 const html = htm.bind(React.createElement);
 const { useState, useEffect, useRef, useMemo } = React;
 
-/* NOM PROVISOIRE : à remplacer ici, il se met à jour partout. */
-const APP_NAME = 'Votre enseigne';
+/* NOM PROVISOIRE : une fois choisi, écrire simplement const APP_NAME = 'Le nom'; et retirer NameBar dans app.js.
+   En attendant : celui du lien (?nom=Qantara), sinon le dernier essayé. */
+const NO_NAME = 'Votre enseigne', cleanName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+let APP_NAME = (() => { const q = cleanName(new URLSearchParams(location.search).get('nom')); if (q) return q; try { return cleanName(localStorage.getItem('rc-nom')) || NO_NAME; } catch { return NO_NAME; } })();
 
 const eur = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);
 const SIGN = { EUR: '€', MAD: 'DH', GBP: '£', NOK: 'kr' };
