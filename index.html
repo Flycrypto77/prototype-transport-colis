@@ -4,9 +4,17 @@
 <meta charset="utf-8">
 <title>Relais de colis inter-agences</title>
 <meta name="robots" content="noindex">
+<meta name="version" content="20261231200238">
+<script>
+/* Si une version plus récente est en ligne, recharge une fois la page en gardant le nom essayé et l'écran ouvert. */
+fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => {
+  const u = new URL(location.href), mine = document.querySelector('meta[name=version]').content;
+  if (/^\d+$/.test(v) && v !== mine && u.searchParams.get('maj') !== v) { u.searchParams.set('maj', v); location.replace(u); }
+}).catch(() => {});
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Mulish:wght@400..800&display=swap">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261231200238">
 </head>
 <body>
 <div id="app"><p class="wait">Chargement de l’application…</p></div>
@@ -14,9 +22,9 @@
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="core.js"></script>
-<script src="carte.js"></script>
-<script src="ui.js"></script>
-<script src="app.js"></script>
+<script src="core.js?v=20261231200238"></script>
+<script src="carte.js?v=20261231200238"></script>
+<script src="ui.js?v=20261231200238"></script>
+<script src="app.js?v=20261231200238"></script>
 </body>
 </html>

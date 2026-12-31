@@ -40,4 +40,6 @@ Le bandeau du haut change le nom partout, reçus compris. Lien direct : `?nom=Qa
 | `ui.js` | Nom de l'application, étiquette, reçu, QR codes, scan, carte |
 | `app.js` | Écrans des quatre espaces |
 
+Avant chaque envoi sur GitHub, lancer `./version.sh` : la page se recharge alors d'elle-même chez ceux qui ont l'ancienne version.
+
 Aucune compilation. En local : `python3 -m http.server`, puis ouvrir `http://localhost:8000`. Tests des règles : `node tests/regles.test.js`.
