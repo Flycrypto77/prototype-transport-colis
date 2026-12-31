@@ -171,12 +171,20 @@ function beep(ok) {
     audio ||= new AudioContext(); const o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = ok ? 1200 : 240; g.gain.value = 0.08; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + (ok ? 0.09 : 0.3));
   } catch { /* son facultatif */ }
+  try { navigator.vibrate?.(ok ? 60 : [120, 80, 120]); } catch { /* vibration facultative */ }
+}
+/* Lecteur du téléphone quand il existe (plus rapide), sinon jsQR. Renvoie une fonction image -> texte. */
+async function qrReader() {
+  try { if ((await window.BarcodeDetector?.getSupportedFormats())?.includes('qr_code')) { const b = new BarcodeDetector({ formats: ['qr_code'] }); return async v => (await b.detect(v))[0]?.rawValue; } } catch { /* on passe à jsQR */ }
+  await loadLib(JSQR);
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  return async v => { const k = Math.min(1, 640 / v.videoWidth); c.width = v.videoWidth * k; c.height = v.videoHeight * k; x.drawImage(v, 0, 0, c.width, c.height); return jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data; };
 }
 const JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
 function ScanBox({ id, placeholder, onScan, demo = [] }) {
-  const [v, set] = useState(''), [cam, setCam] = useState(false), [msg, say] = useState('');
+  const [v, set] = useState(''), [cam, setCam] = useState(false), [torch, setTorch] = useState(null), [seen, setSeen] = useState(null), [msg, say] = useState('');
   const input = useRef(), video = useRef(), cb = useRef(); 
-  cb.current = c => { const r = onScan(c); beep(r.ok); set(''); };
+  cb.current = c => { const r = onScan(c); beep(r.ok); set(''); setSeen(r); if (r.o) setCam(false); };
   const wide = matchMedia('(pointer:fine)').matches;
   useEffect(() => { if (wide) input.current.focus({ preventScroll: true }); }, [id]);
   const go = c => { if (c.trim()) cb.current(c.trim()); if (wide) input.current.focus({ preventScroll: true }); };
@@ -186,24 +194,24 @@ function ScanBox({ id, placeholder, onScan, demo = [] }) {
     (async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw 0;
-        const [st] = await Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }), loadLib(JSQR)]);
+        const [st, read] = await Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }), qrReader()]);
         stream = st; if (stop) return st.getTracks().forEach(t => t.stop());
         video.current.srcObject = st; await video.current.play(); say('');
-        const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
-        const tick = () => {
-          if (stop) return; const e = video.current;
-          if (e.videoWidth) {
-            const k = Math.min(1, 640 / e.videoWidth); c.width = e.videoWidth * k; c.height = e.videoHeight * k; x.drawImage(e, 0, 0, c.width, c.height);
-            const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
-            if (r?.data && (r.data !== last || Date.now() - lastAt > 4000)) { last = r.data; cb.current(r.data); }
-            if (r?.data) lastAt = Date.now();
-          }
-          timer = setTimeout(tick, 130);
+        const track = st.getVideoTracks()[0];
+        if (track.getCapabilities?.().torch) setTorch({ on: false, set: on => track.applyConstraints({ advanced: [{ torch: on }] }).then(() => setTorch(x => ({ ...x, on })), () => setTorch(null)) });
+        /* Le même code n'est relu qu'après avoir quitté l'image. */
+        const tick = async () => {
+          if (stop) return;
+          const code = video.current?.videoWidth ? await read(video.current).catch(() => null) : null;
+          if (stop) return;
+          if (code && (code !== last || Date.now() - lastAt > 2500)) { last = code; cb.current(code); }
+          if (code) lastAt = Date.now();
+          timer = setTimeout(tick, 120);
         };
         tick();
       } catch { stream?.getTracks().forEach(t => t.stop()); if (!stop) { setCam(false); say('Caméra indisponible ou refusée ici. Utilisez « Photo du QR code » ou saisissez le code.'); } }
     })();
-    return () => { stop = true; clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); };
+    return () => { stop = true; setTorch(null); clearTimeout(timer); stream?.getTracks().forEach(t => t.stop()); };
   }, [cam]);
   const photo = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('Lecture de la photo…');
@@ -213,10 +221,11 @@ function ScanBox({ id, placeholder, onScan, demo = [] }) {
       if (r?.data) { say(''); go(r.data); } else say('Aucun QR code lisible sur cette photo. Rapprochez-vous et recommencez.');
     } catch { say('Photo illisible. Essayez une image JPEG ou PNG.'); }
   };
-  return html`<div class="scan"><form onSubmit=${e => { e.preventDefault(); go(v); }}>
-      <input id=${id} ref=${input} value=${v} onInput=${e => set(e.target.value)} placeholder=${placeholder} aria-label="Code à scanner" autoComplete="off" autoCapitalize="characters" spellCheck="false"/><button class="btn main">Valider</button></form>
-    <div class="row"><button class="btn small" onClick=${() => { say(''); setCam(!cam); }}>${cam ? 'Arrêter la caméra' : 'Ouvrir la caméra'}</button>
-      <label class="btn small file">Photo du QR code<input id=${id + '-photo'} type="file" accept="image/*" capture="environment" onChange=${photo}/></label><small>Douchette USB : scannez, la touche Entrée valide.</small></div>
-    ${cam ? html`<div class="cam"><video ref=${video} playsInline muted></video></div>` : null}${msg ? html`<p role="status">${msg}</p>` : null}
+  const camera = html`<button type="button" class=${'btn ' + (wide ? 'small' : 'main big')} onClick=${() => { say(''); setSeen(null); setCam(!cam); }}>${cam ? 'Arrêter la caméra' : wide ? 'Ouvrir la caméra' : 'Scanner avec le téléphone'}</button>`;
+  const view = cam ? html`<div class="cam"><video ref=${video} playsInline muted></video></div>${torch ? html`<button type="button" class="btn small" onClick=${() => torch.set(!torch.on)}>${torch.on ? 'Éteindre la lampe' : 'Allumer la lampe'}</button>` : null}${!wide && seen ? html`<${Result} r=${{ ...seen, title: seen.big || seen.title, text: seen.big ? seen.title : seen.text }}/>` : null}` : null;
+  return html`<div class="scan">${wide ? null : html`${view}${camera}`}<form onSubmit=${e => { e.preventDefault(); go(v); }}>
+      <input id=${id} ref=${input} value=${v} onInput=${e => set(e.target.value)} placeholder=${placeholder} aria-label="Code à scanner" autoComplete="off" autoCapitalize="characters" spellCheck="false"/><button class=${'btn' + (wide ? ' main' : '')}>Valider</button></form>
+    <div class="row">${wide ? camera : null}<label class="btn small file">Photo du QR code<input id=${id + '-photo'} type="file" accept="image/*" capture="environment" onChange=${photo}/></label><small>${wide ? 'Avec une douchette USB, scannez directement.' : 'Ou tapez le code écrit sous le QR code.'}</small></div>
+    ${wide ? view : null}${msg ? html`<p role="status">${msg}</p>` : null}
     ${demo.length ? html`<div class="col" style=${{ gap: 6 }}><small>Codes de démonstration : touchez pour simuler un scan</small><div class="chips">${demo.slice(0, 6).map(([c, t]) => html`<button key=${c} onClick=${() => go(c)}><span class="code">${c}</span>${t ? ' · ' + t : ''}</button>`)}</div></div>` : null}</div>`;
 }

@@ -1,10 +1,12 @@
 # Prototype : transport et relais de colis entre l'Europe et le Maroc
 
-Prototype interactif en React pour tester quatre espaces : suivi client, agence / entrepôt, transporteur et administration.
+Prototype interactif en React. La page principale est destinée aux particuliers : suivi, calcul de prix et carte des agences. Le **menu** donne accès à l'**espace professionnel** : agence ou entrepôt, transporteur, administration.
 
 Le nom « Votre enseigne », les couleurs, les agences, les tarifs et les taux de change sont provisoires. Toutes les données sont fictives.
 
 ## Parcours à essayer
+
+Les étapes 1 à 7 commencent par **Menu, Espace professionnel**.
 
 1. **Agence, Guichet** : « Remplir avec un exemple », puis « Encaisser et valider ». Une étiquette par colis et un seul reçu pour le client.
 2. **Agence, Stock** : « Tout envoyer vers HUB-01 », puis « Publier dans la bourse ».
@@ -14,7 +16,7 @@ Le nom « Votre enseigne », les couleurs, les agences, les tarifs et les taux d
 6. **Agence, Caisse** : encaissements et remboursements du jour, dans la monnaie de l'agence.
 7. **Admin, Tarifs** : prix au kilo par pays, prix minimum, taux de change.
 
-Des boutons simulent les scans si vous n'avez pas de douchette.
+Le téléphone sert de lecteur (bouton « Scanner avec le téléphone »). Une douchette USB marche aussi, et des boutons simulent les scans.
 
 ## Limites
 

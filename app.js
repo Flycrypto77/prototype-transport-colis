@@ -1,4 +1,4 @@
-/* Écrans : client, agence / entrepôt, transporteur, administration. */
+/* Écrans : site des particuliers, puis espace professionnel (agence / entrepôt, transporteur, administration). */
 const C = Core, KEY = 'rc-state-v2';
 const by = f => (a, b) => (f(a) < f(b) ? 1 : -1);
 const ag = (d, i) => C.agency(d, i);
@@ -28,13 +28,26 @@ function Client({ d }) {
   return html`<section class="hero"><div class="wrap"><div class="say"><h1>Où est votre colis ?</h1>
       <div class="track"><form onSubmit=${e => { e.preventDefault(); show(v.trim()); }}><input id="track" value=${v} onInput=${e => set(e.target.value)} aria-label="Numéro de suivi ou code de retrait" placeholder="COL-2026-000123" autoComplete="off"/><button class="btn main">Suivre</button></form>
       <small>Numéro de l’étiquette, ou code PK de votre reçu.</small></div></div><${Truck}/></div></section>
-  <main class="wrap col" style=${{ gap: 40 }}>${s ? html`<${Tracking} s=${s}/>` : code ? html`<div class="res err" role="status"><b>Aucun colis pour ce code</b><span>Vérifiez les lettres et les chiffres sur votre reçu.</span></div>` : null}
+  <main class="wrap col" style=${{ gap: 56 }}>${s ? html`<${Tracking} s=${s}/>` : code ? html`<div class="res err" role="status"><b>Aucun colis pour ce code</b><span>Vérifiez les lettres et les chiffres sur votre reçu.</span></div>` : null}
     <div class="demo"><small>Démonstration : ouvrez la page comme le ferait un client</small><div class="chips">${demo.map(([t, c]) => html`<button key=${c} onClick=${() => show(c)}>${t} · <span class="code">${c}</span></button>`)}</div></div>
-    <${Network} d=${d}/></main>`;
+    <section class="col" style=${{ gap: 22 }}><h2 style=${{ fontSize: 34 }}>Envoyer un colis, simplement</h2><div class="how">${HOW.map(([t, x, pic, left]) => html`<div key=${t}><svg viewBox=${`${left} 0 120 80`} aria-hidden="true">${pic}</svg><h3>${t}</h3><p>${x}</p></div>`)}</div></section>
+    <${Estimate} d=${d}/><${Network} d=${d}/></main>`;
+}
+const HOW = [
+  ['Venez en agence', 'Votre colis est pesé devant vous. Vous payez sur place, en espèces ou par carte.', html`<path d="M22 66h76l-7-16H29z" fill="#2d3236"/><rect x="50" y="54" width="20" height="8" rx="1" fill="#ffe7a8"/><path d="M20 46h80v5H20z" fill="#80878d"/><path d="M36 14h48v32H36z" fill="#c98b52"/><path d="M36 14h48v8H36z" fill="#dba46d"/><path d="M55 14h10v32H55z" fill="#f0d3b0"/>`, 20],
+  ['Suivez la route', 'Votre reçu porte un code personnel. Il montre où se trouve chaque colis.', html`<path d="M10 66h100v5H10z" fill="#2d3236"/><path d="M14 18h60v42H14z" fill="var(--brand)"/><path d="M30 28h28v20H30z" fill="#dba46d"/><path d="M41 28h6v20h-6z" fill="#f0d3b0"/><path d="M77 30h18l12 16v14H77z" fill="#80878d"/><path d="M82 35h11l7 11H82z" fill="#dcebee"/><circle cx="32" cy="61" r="8" fill="#14171a"/><circle cx="32" cy="61" r="3" fill="#dcd8d2"/><circle cx="91" cy="61" r="8" fill="#14171a"/><circle cx="91" cy="61" r="3" fill="#dcd8d2"/>`, 10],
+  ['Retirez avec le QR code', 'Le destinataire présente le QR code à l’agence d’arrivée et repart avec ses colis.', html`<rect x="40" y="4" width="40" height="72" rx="6" fill="#2d3236"/><rect x="44" y="11" width="32" height="55" fill="#fff"/><path d="M48 22h9v9h-9zM63 22h9v9h-9zM48 37h9v9h-9zM60 34h4v4h-4zM66 40h6v6h-6zM60 43h3v3h-3zM68 34h4v3h-4z" fill="#14171a"/><path d="M48 52h24v7H48z" fill="var(--brand)"/><circle cx="60" cy="71" r="2" fill="#dcd8d2"/>`, 40]
+];
+function Estimate({ d }) {
+  const [f, setF] = useState({ from: 'FR', to: 'MA', kg: '10' }), kg = numb(f.kg), at = { country: f.from }, cur = C.curOf(at), up = (k, v) => setF({ ...f, [k]: v });
+  const q = kg > 0 ? C.clientPrice(d, at, { country: f.to }, { weight_kg: kg, length_cm: 0, width_cm: 0, height_cm: 0 }) : null, open = Object.entries(C.COUNTRIES).filter(([k]) => d.agencies.some(a => a.country === k && !a.is_warehouse_hub));
+  const S = (k, l) => html`<${Field} as="select" id=${'es-' + k} label=${l} value=${f[k]} onChange=${e => up(k, e.target.value)}>${open.map(([c, x]) => html`<option key=${c} value=${c}>${x.name}</option>`)}</${Field}>`;
+  return html`<section id="prix" class="est"><div class="col"><h2 style=${{ fontSize: 34 }}>Combien ça coûte ?</h2><p>Le prix se calcule au kilo, selon le pays.</p><div class="filters">${S('from', 'Départ')}${S('to', 'Arrivée')}<${Field} id="es-kg" label="Poids (kg)" inputMode="decimal" value=${f.kg} onInput=${e => up('kg', e.target.value)} autoComplete="off"/></div></div>
+    <div class="big"><b>${q ? money(C.local(q.price, at, d.tariffs.fx), cur) : '—'}</b><span>${q ? `${dec(kg)} kg${q.min ? ', prix minimum' : `, à ${eur(q.rate)} le kilo`}` : 'Indiquez un poids.'}</span><small>Prix indicatif. Le prix final est celui de la balance, au guichet.</small></div></section>`;
 }
 function Network({ d }) {
   const [sel, setSel] = useState(''), lands = new Set(d.agencies.map(a => a.country));
-  return html`<section class="col" style=${{ gap: 18 }}><div><h2 style=${{ fontSize: 34 }}>Nos agences au Maroc et en Europe</h2><p class="soft">${plural(d.agencies.filter(a => !a.is_warehouse_hub).length, 'agence', 'agences')} dans ${plural(lands.size, 'pays', 'pays')}. Sites fictifs, pour la démonstration.</p></div>
+  return html`<section id="agences" class="col" style=${{ gap: 18 }}><div><h2 style=${{ fontSize: 34 }}>Nos agences au Maroc et en Europe</h2><p class="soft">${plural(d.agencies.filter(a => !a.is_warehouse_hub).length, 'agence', 'agences')} dans ${plural(lands.size, 'pays', 'pays')}. Sites fictifs, pour la démonstration.</p></div>
     <div class="net"><${NetMap} d=${d} sel=${sel} pick=${setSel}/><ul class="sites">${d.agencies.map(a => html`<li key=${a.id}><button aria-expanded=${sel === a.id} onClick=${() => setSel(sel === a.id ? '' : a.id)}><b>${a.city}, ${C.COUNTRIES[a.country].name}</b><span>${a.is_warehouse_hub ? 'Entrepôt de tri' : 'Agence ' + a.name} · ${a.code}</span>${sel === a.id ? html`<span>${a.address}, ${a.postal_code} ${a.city}<br/>${a.hours}<br/>${a.phone}</span>` : null}</button></li>`)}</ul></div></section>`;
 }
 const SAY = { created: 'enregistré', in_transit: 'en route', at_hub: 'à l’entrepôt', arrived_at_agency: 'arrivé', delivered: 'remis', lost: 'introuvable, l’agence s’en occupe', cancelled: 'annulé' };
@@ -133,8 +146,10 @@ function Scan({ d, act, u }) {
   const fn = { depart: C.scanDeparture, hub: C.scanHub, arrivee: C.scanArrival }[m];
   const scan = code => {
     if (m === 'retrait') { const x = C.checkPickup(d, u, code); setTok(x.ok ? x.o.pickup_token : null); if (x.ok) setWho(C.owner(x.here[0])); setR(x.ok ? null : x); return x; }
-    const x = act(y => fn(y, u, code)); setR(x); if (x.ok) setN(n + 1); return x;
+    const x = act(y => fn(y, u, code)); if (x.dispatch) x.big = `${x.s.origin_agency_code} → ${ag(d, x.s.destination_agency_id).code}`; setR(x); if (x.ok) setN(k => k + 1); return x;
   };
+  /* Sur téléphone, la fiche de retrait s'ouvre sous le lecteur : on y amène l'écran. */
+  useEffect(() => { if (tok && matchMedia('(pointer:coarse)').matches) document.getElementById('handover')?.scrollIntoView({ block: 'start' }); }, [tok]);
   const w = tok && C.checkPickup(d, u, tok), transit = d.shipments.filter(s => s.status === 'in_transit');
   const wait = me.is_warehouse_hub ? transit.filter(s => s.heading_to === me.id) : transit.filter(s => s.destination_agency_id === me.id);
   const stock = C.stockOf(d, me.id), tokens = [...new Set(stock.filter(s => s.status === 'arrived_at_agency').map(s => s.order_id))].map(i => C.order(d, i));
@@ -146,7 +161,7 @@ function Scan({ d, act, u }) {
     <${ScanBox} key=${m} id=${'scan-' + m} placeholder=${m === 'retrait' ? 'QR du client : PK-…' : 'Colis : COL-…'} onScan=${scan} demo=${demo}/>
     ${r?.dispatch && s ? html`<div class="route"><div>Origine<b>${s.origin_agency_code}</b>${s.origin_agency_name}</div><div>${s.returning ? 'Retour vers' : 'Destination finale'}<b>${ag(d, s.destination_agency_id).code}</b>${ag(d, s.destination_agency_id).name}, ${C.COUNTRIES[ag(d, s.destination_agency_id).country].name}</div></div>` : null}
     <${Result} r=${r}/>${r?.arrived && s ? html`<div class="row"><${Wa} d=${d} s=${s} cls="btn"/></div>` : null}
-    ${w?.ok ? html`<form class="panel" onSubmit=${e => { e.preventDefault(); const x = act(y => C.confirmPickup(y, u, tok, who)); setR(x); if (x.ok) { setTok(null); setN(n + 1); } }}><div class="row between"><h2 style=${{ fontSize: 38 }}>${C.owner(w.here[0])}</h2><span class=${'tag ' + (owe ? 'err' : 'ok')} style=${{ fontSize: 24, padding: '6px 14px' }}>${w.o.payment_status === 'pending' ? 'À PAYER' : C.PAY[w.o.payment_status].toUpperCase()}</span></div>
+    ${w?.ok ? html`<form id="handover" class="panel" onSubmit=${e => { e.preventDefault(); const x = act(y => C.confirmPickup(y, u, tok, who)); setR(x); if (x.ok) { setTok(null); setN(n + 1); } }}><div class="row between"><h2 style=${{ fontSize: 38 }}>${C.owner(w.here[0])}</h2><span class=${'tag ' + (owe ? 'err' : 'ok')} style=${{ fontSize: 24, padding: '6px 14px' }}>${w.o.payment_status === 'pending' ? 'À PAYER' : C.PAY[w.o.payment_status].toUpperCase()}</span></div>
       <p style=${{ fontSize: 19 }}><b>${plural(w.here.length, 'colis à remettre', 'colis à remettre')}</b>${w.wait ? `, ${w.wait} pas encore ici` : ''} · origine <b>${w.here[0].origin_agency_code}</b></p>
       <ul class="list">${w.here.map(x => html`<li key=${x.id}><span class="code">${x.tracking_code}</span><span>${dec(x.weight_kg)} kg · ${x.length_cm} × ${x.width_cm} × ${x.height_cm} cm</span>${x.incident?.type === 'damaged' ? html`<span class="tag warn">Abîmé</span>` : null}</li>`)}</ul>
       ${owe ? html`<div class="row"><b>Encaisser ${money(owe, cur)}</b><button type="button" class="btn" onClick=${() => act(x => C.payOrder(x, u, w.o.id, 'cash'), true)}>En espèces</button><button type="button" class="btn" onClick=${() => act(x => C.payOrder(x, u, w.o.id, 'card'), true)}>Par carte</button></div>` : null}
@@ -307,31 +322,56 @@ function Journal({ d }) {
     <div class="col"><h2>Derniers scans</h2><${Table} empty="Aucun scan." rows=${[...d.scan_logs].reverse().slice(0, 40)} cols=${[['Date', l => html`<span class="num">${when(l.created_at)}</span>`], ['Colis', l => html`<span class="code">${d.shipments.find(s => s.id === l.shipment_id)?.tracking_code}</span>`], ['Action', l => EV[l.action]], ['Site', l => ag(d, l.agency_id)?.code], ['Par', l => C.user(d, l.user_id)?.name]]}/></div></div>`;
 }
 
+/* ================= MENU ET ENTRÉE DES PROFESSIONNELS ================= */
+const Logo = ({ href, pro }) => html`<a class="logo" href=${href}><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1l13 7v14l-13 7-13-7V8z" fill="#fff"/><path d="M15 15l13-7v14l-13 7z" fill="var(--brand)"/><path d="M8 4.8l13 7V17l-3 1.6v-5L5 6.500z" fill="#1d2023"/></svg>${APP_NAME}${pro ? html`<span class="pro">Pro</span>` : null}</a>`;
+const PUBLIC = [['client', 'Suivre un colis'], ['client-prix', 'Calculer un prix'], ['client-agences', 'Nos agences']];
+function PublicHead({ page }) {
+  const [on, setOn] = useState(false), box = useRef();
+  useEffect(() => {
+    if (!on) return;
+    const k = e => e.key === 'Escape' && setOn(false), c = e => box.current.contains(e.target) || setOn(false), h = () => setOn(false);
+    addEventListener('keydown', k); addEventListener('pointerdown', c); addEventListener('hashchange', h);
+    return () => { removeEventListener('keydown', k); removeEventListener('pointerdown', c); removeEventListener('hashchange', h); };
+  }, [on]);
+  return html`<header class="top"><div class="wrap"><${Logo} href="#client"/><nav class="spaces wide" aria-label="Particuliers">${PUBLIC.map(([k, t]) => html`<a key=${k} href=${'#' + k} aria-current=${k === page ? 'page' : null}>${t}</a>`)}</nav>
+    <div class="menu" ref=${box}><button class="btn small" aria-expanded=${on} aria-controls="menu" onClick=${() => setOn(!on)}><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M0 1h18M0 7h18M0 13h18" stroke="currentColor" strokeWidth="2"/></svg>Menu</button>
+      ${on ? html`<nav id="menu" aria-label="Menu">${PUBLIC.map(([k, t]) => html`<a key=${k} href=${'#' + k} onClick=${() => setOn(false)}>${t}</a>`)}<a class="to-pro" href="#pro" onClick=${() => setOn(false)}><b>Espace professionnel</b><span>Agences, entrepôts et transporteurs</span></a></nav>` : null}</div></div></header>`;
+}
+const ProHead = ({ inside }) => html`<header class="top"><div class="wrap"><${Logo} href="#pro" pro/><nav class="spaces" aria-label="Navigation">${inside ? html`<a href="#pro">Changer d’espace</a>` : null}<a href="#client">Site des particuliers</a></nav></div></header>`;
+function ProDoor({ d, who, enter }) {
+  const agents = d.users.filter(u => u.role === 'agent'), carriers = d.users.filter(u => u.role === 'carrier'), [a, setA] = useState(who.agence || agents[0].id), [c, setC] = useState(who.transporteur || carriers[0].id);
+  return html`<main class="wrap col" style=${{ gap: 24 }}><div><h1>Espace professionnel</h1><p class="soft">Démonstration : l’entrée est libre. Dans la vraie version, chaque professionnel aura son compte et son mot de passe.</p></div>
+    <div class="doors"><form onSubmit=${e => { e.preventDefault(); enter('agence', a); }}><h2>Agence ou entrepôt</h2><p>Guichet, scan, stock, lots et caisse.</p><${Field} as="select" id="door-a" label="Votre site" value=${a} onChange=${e => setA(e.target.value)}>${agents.map(u => html`<option key=${u.id} value=${u.id}>${ag(d, u.agency_id).code} · ${ag(d, u.agency_id).name}</option>`)}</${Field}><button class="btn main">Entrer</button></form>
+      <form onSubmit=${e => { e.preventDefault(); enter('transporteur', c); }}><h2>Transporteur</h2><p>Lots disponibles, tournée et paiements.</p><${Field} as="select" id="door-c" label="Votre entreprise" value=${c} onChange=${e => setC(e.target.value)}>${carriers.map(u => html`<option key=${u.id} value=${u.id}>${u.company_name}</option>`)}</${Field}><button class="btn main">Entrer</button></form>
+      <form onSubmit=${e => { e.preventDefault(); enter('admin'); }}><h2>Administration</h2><p>Marges, tarifs, sites, missions et journal.</p><button class="btn main">Entrer</button></form></div></main>`;
+}
+
 /* ================= APPLICATION ================= */
 const VIEWS = {
   agence: [['guichet', 'Guichet'], ['scan', 'Scanner'], ['stock', 'Stock'], ['envois', 'Envois'], ['lots', 'Lots'], ['caisse', 'Caisse']],
   transporteur: [['bourse', 'Lots disponibles'], ['tournee', 'Ma tournée'], ['historique', 'Historique']],
   admin: [['synthese', 'Synthèse'], ['colis', 'Colis'], ['missions', 'Missions'], ['agences', 'Agences'], ['tarifs', 'Tarifs'], ['journal', 'Journal']]
 };
-const readHash = () => { const [a, b] = location.hash.slice(1).split('-'); const v = VIEWS[a]; return v ? [a, v.some(x => x[0] === b) ? b : v[0][0]] : ['client', '']; };
+const readHash = () => { const [a, b] = location.hash.slice(1).split('-'); const v = VIEWS[a]; return v ? [a, v.some(x => x[0] === b) ? b : v[0][0]] : a === 'pro' ? ['pro', ''] : ['client', PUBLIC.some(x => x[0] === `client-${b}`) ? b : '']; };
 function App() {
   const [d, setD] = useState(() => { const s = store.get(KEY, null); return C.migrate(s); }), cur = useRef(d);
   const [[space, tab], setR] = useState(readHash), [who, setWho] = useState(() => store.get('rc-who', {})), [toast, setToast] = useState(null), [modal, setModal] = useState(null);
-  useEffect(() => { const h = () => { setR(readHash()); setModal(null); setToast(null); scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
+  useEffect(() => { const h = () => { setR(readHash()); setModal(null); setToast(null); if (!readHash()[1] || readHash()[0] !== 'client') scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t); }, [toast]);
   const put = n => { cur.current = n; setD(n); store.set(KEY, n); };
   /* Applique une opération sur une copie : en cas de refus, rien ne change. */
   const act = (fn, loud) => { const n = structuredClone(cur.current), r = fn(n); if (r.ok) put(n); if (loud) setToast(r); return r; };
+  /* Les liens « prix » et « agences » descendent dans la page d'accueil. */
+  useEffect(() => { if (space === 'client' && tab) document.getElementById(tab)?.scrollIntoView(); }, [space, tab]);
   const role = { agence: 'agent', transporteur: 'carrier' }[space], list = role ? d.users.filter(u => u.role === role) : [], u = list.find(x => x.id === who[space]) || list[0];
   const open = id => setModal({ k: 'parcel', id }), label = x => setModal({ k: 'print', ...x });
   let body;
   if (space === 'agence') body = { guichet: () => html`<${Desk} key=${u.id} d=${d} act=${act} u=${u} print=${label}/>`, caisse: () => html`<${Till} key=${u.id} d=${d} u=${u}/>`, scan: () => html`<${Scan} key=${u.id} d=${d} act=${act} u=${u}/>`, stock: () => html`<${Stock} key=${u.id} d=${d} act=${act} u=${u} open=${open}/>`, envois: () => html`<${Shipments} key=${u.id} d=${d} u=${u} open=${open}/>`, lots: () => html`<${Trips} d=${d} act=${act} from=${u.agency_id}/>` }[tab]();
   else if (space === 'transporteur') { const trips = C.carrierTrips(d, u.id); body = html`<${{ bourse: Market, tournee: Tour, historique: History }[tab]} trips=${trips} act=${act} u=${u}/>`; }
   else if (space === 'admin') body = { synthese: () => html`<${Overview} d=${d} reset=${() => { put(C.seed()); setToast({ tone: 'ok', title: 'Démonstration rechargée' }); }}/>`, colis: () => html`<${Shipments} d=${d} all open=${open}/>`, missions: () => html`<${Trips} d=${d} act=${act} admin/>`, agences: () => html`<${Agencies} d=${d} act=${act}/>`, tarifs: () => html`<${Tariffs} d=${d} act=${act}/>`, journal: () => html`<${Journal} d=${d}/>` }[tab]();
-  return html`<header class="top"><div class="wrap"><a class="logo" href="#client"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1l13 7v14l-13 7-13-7V8z" fill="#fff"/><path d="M15 15l13-7v14l-13 7z" fill="#c23b13"/><path d="M8 4.8l13 7V17l-3 1.6v-5L5 6.500z" fill="#1d2023"/></svg>${APP_NAME}</a>
-      <nav class="spaces" aria-label="Espaces">${[['client', 'Suivi client'], ['agence', 'Agence'], ['transporteur', 'Transporteur'], ['admin', 'Admin']].map(([k, t]) => html`<a key=${k} href=${'#' + k} aria-current=${k === space ? 'page' : null}>${t}</a>`)}</nav></div></header>
+  return html`${space === 'client' ? html`<${PublicHead} page=${tab ? 'client-' + tab : 'client'}/>` : html`<${ProHead} inside=${space !== 'pro'}/>`}
     ${role ? html`<div class="who"><div class="wrap"><b>${role === 'agent' ? `${ag(d, u.agency_id).name} · ${ag(d, u.agency_id).code}` : u.company_name}</b><label htmlFor="who">Connecté en tant que<select id="who" value=${u.id} onChange=${e => { const n = { ...who, [space]: e.target.value }; setWho(n); store.set('rc-who', n); }}>${list.map(x => html`<option key=${x.id} value=${x.id}>${x.name}${x.agency_id ? ` (${ag(d, x.agency_id).code})` : ''}</option>`)}</select></label></div></div>` : null}
-    ${VIEWS[space] ? html`<${Tabs} base=${space} items=${VIEWS[space]} cur=${tab}/><main class="wrap">${body}</main>` : html`<${Client} d=${d}/>`}
+    ${VIEWS[space] ? html`<${Tabs} base=${space} items=${VIEWS[space]} cur=${tab}/><main class="wrap">${body}</main>` : space === 'pro' ? html`<${ProDoor} d=${d} who=${who} enter=${(k, id) => { if (id) { const n = { ...who, [k]: id }; setWho(n); store.set('rc-who', n); } location.hash = k; }}/>` : html`<${Client} d=${d}/>`}
     ${modal?.k === 'parcel' ? html`<${ParcelModal} d=${d} act=${act} sid=${modal.id} key=${modal.id} u=${space === 'agence' ? u : null} close=${() => setModal(null)} print=${label}/>` : null}
     ${modal?.k === 'print' ? html`<${PrintModal} d=${d} o=${C.order(d, modal.o)} only=${modal.only} close=${() => setModal(null)}/>` : null}
     <${Result} r=${toast} cls="toast"/>`;
