@@ -18,6 +18,10 @@ Les étapes 1 à 7 commencent par **Menu, Espace professionnel**.
 
 Le téléphone sert de lecteur (bouton « Scanner avec le téléphone »). Une douchette USB marche aussi, et des boutons simulent les scans.
 
+## Comparer les styles
+
+Le bandeau du haut change le style sur toutes les pages. Liens directs : `?style=majorelle`, `?style=zellige`, `?style=rose`, `?style=actuel`. Une fois le choix fait, supprimer les autres blocs dans `styles.css` et `StyleBar` dans `app.js`.
+
 ## Limites
 
 - Les données restent dans le navigateur de chaque personne : rien n'est partagé entre appareils.
@@ -30,7 +34,7 @@ Le téléphone sert de lecteur (bouton « Scanner avec le téléphone »). Une d
 | Fichier | Contenu |
 | --- | --- |
 | `index.html` | Page et bibliothèques |
-| `styles.css` | Couleurs (premier bloc) et mise en page |
+| `styles.css` | Styles (premiers blocs) et mise en page |
 | `core.js` | Règles métier : prix, caisse, statuts, scans, lots, imprévus, droits par rôle |
 | `carte.js` | Fond de carte (Natural Earth, domaine public) et position des villes |
 | `ui.js` | Nom de l'application, étiquette, reçu, QR codes, scan, carte |

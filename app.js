@@ -9,15 +9,25 @@ function Tabs({ base, items, cur }) {
 }
 
 /* ================= CLIENT ================= */
-const Truck = () => html`<svg viewBox="0 0 600 300" role="img" aria-label="Camion de livraison et colis">
-  <path d="M0 262V120l70-34 70 34v142zM140 262V150h110v112z" fill="#a83210"/><path d="M22 262v-88h96v88z" fill="#8d290c"/><path d="M22 192h96M22 210h96M22 228h96" stroke="#a83210" stroke-width="4"/>
-  <rect y="262" width="600" height="38" fill="#1d2023"/><path d="M20 282h70M150 282h70M280 282h70M410 282h70M540 282h60" stroke="#fff" stroke-width="4" opacity=".55"/>
-  <path d="M170 60h280v178H170z" fill="#fff"/><path d="M170 60h280v14H170z" fill="#e6e2dd"/><path d="M170 206h280v32H170z" fill="#ddd8d2"/>
-  <path d="M256 104h108v76H256z" fill="#c98b52"/><path d="M256 104h108v22H256z" fill="#dba46d"/><path d="M299 104h22v76h-22z" fill="#f0d3b0"/><path d="M332 152h22v18h-22z" fill="#fff"/>
-  <path d="M458 104h66q12 0 18 11l28 53q4 8 4 17v53H458z" fill="#2d3236"/><path d="M476 120h44q8 0 12 8l20 38h-76z" fill="#b9d5dc"/><path d="M476 166l34-46h16l-34 46z" fill="#dcebee"/><path d="M476 182h20v6h-20z" fill="#80878d"/><path d="M560 196h14v16h-14z" fill="#ffe7a8"/>
-  <path d="M160 238h418v12H160z" fill="#14171a"/>
-  ${[226, 290, 512].map(x => html`<g key=${x}><circle cx=${x} cy="246" r="29" fill="#14171a"/><circle cx=${x} cy="246" r="14" fill="#b8b4ae"/><circle cx=${x} cy="246" r="5" fill="#14171a"/></g>`)}
-  <path d="M38 208h70v56H38z" fill="#c98b52"/><path d="M38 208h70v14H38z" fill="#dba46d"/><path d="M66 208h13v56H66z" fill="#f0d3b0"/><path d="M52 164h48v44H52z" fill="#b87840"/><path d="M52 164h48v11H52z" fill="#dba46d"/><path d="M71 164h10v44H71z" fill="#f0d3b0"/></svg>`;
+/* Scène d'accueil : l'arche s'ouvre sur le détroit. Ses couleurs viennent du style (voir styles.css). */
+const ARCH = 'M315 500V330A190 190 0 1 1 625 330V500Z';
+const Wheel = ({ x }) => html`<g><circle cx=${x} cy="492" r="25" fill="#101014"/><circle cx=${x} cy="492" r="13" fill="#c9c7cc"/><circle cx=${x} cy="492" r="5" fill="#101014"/></g>`;
+const Palm = ({ x, y, k }) => html`<g transform=${`translate(${x} ${y}) scale(${k})`} fill="var(--leaf)"><path d="M-7 0C-5-90-1-180 9-262h9C10-180 9-90 9 0z"/>${[-168, -138, -100, -62, -24, 8, 34, 150].map(r => html`<path key=${r} transform=${`translate(13 -262) rotate(${r})`} d="M0 0C32-26 78-28 118 6 84-4 62-2 46 4 30 6 14 6 0 0z"/>`)}</g>`;
+const Scene = () => html`<svg viewBox="60 0 700 540" role="img" aria-label="Un camion et des colis devant une arche marocaine ouverte sur la mer, avec un ferry">
+  <defs><clipPath id="arch"><path d=${ARCH}/></clipPath><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--sky1)"/><stop offset="1" stopColor="var(--sky2)"/></linearGradient></defs>
+  <${Palm} x="140" y="500" k="1.02"/><${Palm} x="716" y="500" k=".8"/>
+  <path d=${ARCH} fill="none" stroke="var(--brand-deep)" strokeWidth="92"/><path d=${ARCH} fill="none" stroke="var(--stone2)" strokeWidth="52"/><path d="M315 500V330A190 190 0 1 1 625 330V500" fill="none" stroke="var(--stone1)" strokeWidth="52" strokeDasharray="26 26"/>
+  <g clipPath="url(#arch)"><path d="M270 20h400v240H270z" fill="url(#sky)"/><circle cx="545" cy="150" r="44" fill="var(--sun)"/>
+    <path d="M270 226c40-34 66-46 96-40 26 6 40 30 70 32 26 2 34 14 60 18v26H270z" fill="var(--hill)" opacity=".55"/><path d="M470 252c44-8 60-40 98-46 34-4 60 16 100 24v34H470z" fill="var(--hill)" opacity=".8"/>
+    <path d="M270 250h400v260H270z" fill="var(--sea)"/><path d="M505 268h80M520 282h52M532 296h28" stroke="var(--sun)" strokeWidth="4" strokeLinecap="round" opacity=".85"/><path d="M330 300h46M300 320h36M590 316h40" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".35"/>
+    <path d="M352 262h120l-12 22h-98z" fill="#fff"/><path d="M356 270h112l-3 6H359z" fill="var(--brand)"/><path d="M366 246h84v16h-84zM376 234h52v12h-52z" fill="#fff"/><path d="M406 218h14v16h-14z" fill="var(--stone1)"/><path d="M374 252h68" stroke="var(--brand)" strokeWidth="3" strokeDasharray="5 5"/></g>
+  <path d="M-3000 500h6000v400h-6000z" fill="var(--road)"/><path d="M-3000 526h6000" stroke="#fff" strokeWidth="3" strokeDasharray="44 40" opacity=".4"/>
+  <path d="M236 506h452v8H236z" fill="#000" opacity=".35"/>
+  <path d="M246 330q0-8 8-8h298q8 0 8 8v140H246z" fill="#fff"/><path d="M246 442h314v28H246z" fill="#e4e2e8"/><path d="M246 330q0-8 8-8h298q8 0 8 8v6H246z" fill="#f2f1f5"/><path d="M258 456h290" stroke="#c9c7cc" strokeWidth="3" strokeDasharray="16 12"/>
+  <g transform="translate(403 388)" fill="var(--brand)"><path d="M-30-30h60v60h-60z"/><path d="M0-42.400 42.400 0 0 42.400-42.400 0z"/><path d="M-15-15h30v30h-30zM0-21.200 21.200 0 0 21.200-21.200 0z" fill="#fff"/><circle r="7"/></g>
+  <path d="M566 470V356q0-14 12-16 26-2 44 18l8 16h12q14 0 20 13l24 50q4 9 4 20v13z" fill="var(--cab)"/><path d="M606 386h32q8 0 12 8l19 41h-63z" fill="#cfe3ea"/><path d="M606 435l24-49h14l-24 49z" fill="#e9f3f6"/><path d="M582 446h16" stroke="#101014" strokeWidth="4" strokeLinecap="round" opacity=".5"/><path d="M676 448h14v14h-14z" fill="#fff7d6"/><path d="M240 470h452v12H240z" fill="#101014"/>
+  ${[284, 340, 396, 636].map(x => html`<${Wheel} key=${x} x=${x}/>`)}
+  <path d="M92 430h78v72H92z" fill="#c98b52"/><path d="M92 430h78v16H92z" fill="#dca66f"/><path d="M123 430h15v72h-15z" fill="#f3dabb"/><path d="M172 456h56v46h-56z" fill="#b5763f"/><path d="M172 456h56v11h-56z" fill="#cf9560"/><path d="M194 456h11v46h-11z" fill="#eccaa3"/><path d="M106 378h52v52h-52z" fill="#b5763f"/><path d="M106 378h52v12h-52z" fill="#dca66f"/><path d="M127 378h11v52h-11z" fill="#f3dabb"/></svg>`;
 const EV = { created: 'Enregistré au guichet', pickup_scan: 'Chargé, en route', hub_scan: 'Trié à l’entrepôt', arrival_scan: 'Arrivé en agence', client_pickup: 'Remis au client', edited: 'Coordonnées corrigées', cancelled: 'Annulé', damaged: 'Dommage signalé', lost: 'Déclaré perdu', found: 'Retrouvé', refused: 'Refusé, retour à l’expéditeur', unclaimed: 'Non retiré, retour à l’expéditeur' };
 function Client({ d }) {
   const [code, setCode] = useState(() => store.get('rc-track', '')), [v, set] = useState(code);
@@ -25,9 +35,9 @@ function Client({ d }) {
   const s = code ? C.publicView(d, code) : null;
   const multi = d.orders.find(o => { const l = C.live(d, o.id); return l.length > 1 && l.some(x => x.status === 'arrived_at_agency'); }), way = d.shipments.find(x => x.status === 'in_transit');
   const demo = [multi && ['Lien personnel, arrivé', multi.pickup_token], way && ['Lien personnel, en route', C.order(d, way.order_id).pickup_token], multi && ['Numéro d’étiquette seul', C.live(d, multi.id)[0].tracking_code]].filter(Boolean);
-  return html`<section class="hero"><div class="wrap"><div class="say"><h1>Où est votre colis ?</h1>
-      <div class="track"><form onSubmit=${e => { e.preventDefault(); show(v.trim()); }}><input id="track" value=${v} onInput=${e => set(e.target.value)} aria-label="Numéro de suivi ou code de retrait" placeholder="COL-2026-000123" autoComplete="off"/><button class="btn main">Suivre</button></form>
-      <small>Numéro de l’étiquette, ou code PK de votre reçu.</small></div></div><${Truck}/></div></section>
+  return html`<section class="hero motif"><div class="wrap"><div class="say"><h1>Vos colis entre l’Europe et le Maroc</h1><p class="lead">Déposez en agence, suivez la route, retirez avec un QR code.</p>
+      <div class="track"><form onSubmit=${e => { e.preventDefault(); show(v.trim()); }}><input id="track" value=${v} onInput=${e => set(e.target.value)} aria-label="Numéro de suivi ou code de retrait" placeholder="Où est mon colis ? COL-…" autoComplete="off"/><button class="btn main">Suivre</button></form>
+      <small>Numéro de l’étiquette, ou code PK de votre reçu.</small></div></div><${Scene}/></div></section>
   <main class="wrap col" style=${{ gap: 56 }}>${s ? html`<${Tracking} s=${s}/>` : code ? html`<div class="res err" role="status"><b>Aucun colis pour ce code</b><span>Vérifiez les lettres et les chiffres sur votre reçu.</span></div>` : null}
     <div class="demo"><small>Démonstration : ouvrez la page comme le ferait un client</small><div class="chips">${demo.map(([t, c]) => html`<button key=${c} onClick=${() => show(c)}>${t} · <span class="code">${c}</span></button>`)}</div></div>
     <section class="col" style=${{ gap: 22 }}><h2 style=${{ fontSize: 34 }}>Envoyer un colis, simplement</h2><div class="how">${HOW.map(([t, x, pic, left]) => html`<div key=${t}><svg viewBox=${`${left} 0 120 80`} aria-hidden="true">${pic}</svg><h3>${t}</h3><p>${x}</p></div>`)}</div></section>
@@ -323,7 +333,7 @@ function Journal({ d }) {
 }
 
 /* ================= MENU ET ENTRÉE DES PROFESSIONNELS ================= */
-const Logo = ({ href, pro }) => html`<a class="logo" href=${href}><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1l13 7v14l-13 7-13-7V8z" fill="#fff"/><path d="M15 15l13-7v14l-13 7z" fill="var(--brand)"/><path d="M8 4.8l13 7V17l-3 1.6v-5L5 6.500z" fill="#1d2023"/></svg>${APP_NAME}${pro ? html`<span class="pro">Pro</span>` : null}</a>`;
+const Logo = ({ href, pro, foot }) => html`<a class="logo" href=${href}><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1l13 7v14l-13 7-13-7V8z" fill="currentColor"/><path d="M15 15l13-7v14l-13 7z" fill="var(--mark)"/><path d="M8 4.8l13 7V17l-3 1.6v-5L5 6.500z" fill=${foot ? 'var(--bar)' : 'var(--top)'}/></svg>${APP_NAME}${pro ? html`<span class="pro">Pro</span>` : null}</a>`;
 const PUBLIC = [['client', 'Suivre un colis'], ['client-prix', 'Calculer un prix'], ['client-agences', 'Nos agences']];
 function PublicHead({ page }) {
   const [on, setOn] = useState(false), box = useRef();
@@ -344,6 +354,15 @@ function ProDoor({ d, who, enter }) {
     <div class="doors"><form onSubmit=${e => { e.preventDefault(); enter('agence', a); }}><h2>Agence ou entrepôt</h2><p>Guichet, scan, stock, lots et caisse.</p><${Field} as="select" id="door-a" label="Votre site" value=${a} onChange=${e => setA(e.target.value)}>${agents.map(u => html`<option key=${u.id} value=${u.id}>${ag(d, u.agency_id).code} · ${ag(d, u.agency_id).name}</option>`)}</${Field}><button class="btn main">Entrer</button></form>
       <form onSubmit=${e => { e.preventDefault(); enter('transporteur', c); }}><h2>Transporteur</h2><p>Lots disponibles, tournée et paiements.</p><${Field} as="select" id="door-c" label="Votre entreprise" value=${c} onChange=${e => setC(e.target.value)}>${carriers.map(u => html`<option key=${u.id} value=${u.id}>${u.company_name}</option>`)}</${Field}><button class="btn main">Entrer</button></form>
       <form onSubmit=${e => { e.preventDefault(); enter('admin'); }}><h2>Administration</h2><p>Marges, tarifs, sites, missions et journal.</p><button class="btn main">Entrer</button></form></div></main>`;
+}
+
+const Foot = () => html`<footer class="foot motif"><div class="wrap"><${Logo} href="#client" foot/><nav aria-label="Pied de page">${PUBLIC.map(([k, t]) => html`<a key=${k} href=${'#' + k}>${t}</a>`)}<a href="#pro">Espace professionnel</a></nav></div></footer>`;
+/* Comparateur, à retirer une fois le style choisi. */
+const STYLES = [['majorelle', 'Majorelle', '#2b27cf', '#f4dc4f'], ['zellige', 'Zellige', '#0d4a3c', '#c49545'], ['rose', 'Rose', '#5b1231', '#f3bfae'], ['actuel', 'Premier', '#c23b13', '#1d2023']];
+function StyleBar() {
+  const root = document.documentElement, [on, setOn] = useState(root.dataset.style);
+  const pick = k => { root.dataset.style = k; setOn(k); try { localStorage.setItem('rc-style', k); } catch { /* stockage indisponible */ } };
+  return html`<div class="styles"><div class="wrap"><span>Comparer les styles</span>${STYLES.map(([k, t, a, b]) => html`<button key=${k} aria-pressed=${on === k} onClick=${() => pick(k)}><i style=${{ background: `linear-gradient(90deg, ${a} 60%, ${b} 60%)` }}></i>${t}</button>`)}</div></div>`;
 }
 
 /* ================= APPLICATION ================= */
@@ -369,9 +388,9 @@ function App() {
   if (space === 'agence') body = { guichet: () => html`<${Desk} key=${u.id} d=${d} act=${act} u=${u} print=${label}/>`, caisse: () => html`<${Till} key=${u.id} d=${d} u=${u}/>`, scan: () => html`<${Scan} key=${u.id} d=${d} act=${act} u=${u}/>`, stock: () => html`<${Stock} key=${u.id} d=${d} act=${act} u=${u} open=${open}/>`, envois: () => html`<${Shipments} key=${u.id} d=${d} u=${u} open=${open}/>`, lots: () => html`<${Trips} d=${d} act=${act} from=${u.agency_id}/>` }[tab]();
   else if (space === 'transporteur') { const trips = C.carrierTrips(d, u.id); body = html`<${{ bourse: Market, tournee: Tour, historique: History }[tab]} trips=${trips} act=${act} u=${u}/>`; }
   else if (space === 'admin') body = { synthese: () => html`<${Overview} d=${d} reset=${() => { put(C.seed()); setToast({ tone: 'ok', title: 'Démonstration rechargée' }); }}/>`, colis: () => html`<${Shipments} d=${d} all open=${open}/>`, missions: () => html`<${Trips} d=${d} act=${act} admin/>`, agences: () => html`<${Agencies} d=${d} act=${act}/>`, tarifs: () => html`<${Tariffs} d=${d} act=${act}/>`, journal: () => html`<${Journal} d=${d}/>` }[tab]();
-  return html`${space === 'client' ? html`<${PublicHead} page=${tab ? 'client-' + tab : 'client'}/>` : html`<${ProHead} inside=${space !== 'pro'}/>`}
+  return html`<${StyleBar}/>${space === 'client' ? html`<${PublicHead} page=${tab ? 'client-' + tab : 'client'}/>` : html`<${ProHead} inside=${space !== 'pro'}/>`}
     ${role ? html`<div class="who"><div class="wrap"><b>${role === 'agent' ? `${ag(d, u.agency_id).name} · ${ag(d, u.agency_id).code}` : u.company_name}</b><label htmlFor="who">Connecté en tant que<select id="who" value=${u.id} onChange=${e => { const n = { ...who, [space]: e.target.value }; setWho(n); store.set('rc-who', n); }}>${list.map(x => html`<option key=${x.id} value=${x.id}>${x.name}${x.agency_id ? ` (${ag(d, x.agency_id).code})` : ''}</option>`)}</select></label></div></div>` : null}
-    ${VIEWS[space] ? html`<${Tabs} base=${space} items=${VIEWS[space]} cur=${tab}/><main class="wrap">${body}</main>` : space === 'pro' ? html`<${ProDoor} d=${d} who=${who} enter=${(k, id) => { if (id) { const n = { ...who, [k]: id }; setWho(n); store.set('rc-who', n); } location.hash = k; }}/>` : html`<${Client} d=${d}/>`}
+    ${VIEWS[space] ? html`<${Tabs} base=${space} items=${VIEWS[space]} cur=${tab}/><main class="wrap">${body}</main>` : space === 'pro' ? html`<${ProDoor} d=${d} who=${who} enter=${(k, id) => { if (id) { const n = { ...who, [k]: id }; setWho(n); store.set('rc-who', n); } location.hash = k; }}/>` : html`<${Client} d=${d}/><${Foot}/>`}
     ${modal?.k === 'parcel' ? html`<${ParcelModal} d=${d} act=${act} sid=${modal.id} key=${modal.id} u=${space === 'agence' ? u : null} close=${() => setModal(null)} print=${label}/>` : null}
     ${modal?.k === 'print' ? html`<${PrintModal} d=${d} o=${C.order(d, modal.o)} only=${modal.only} close=${() => setModal(null)}/>` : null}
     <${Result} r=${toast} cls="toast"/>`;
