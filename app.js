@@ -1,7 +1,8 @@
 /* Écrans : client, agence / entrepôt, transporteur, administration. */
-const C = Core, KEY = 'rc-state-v1';
+const C = Core, KEY = 'rc-state-v2';
 const by = f => (a, b) => (f(a) < f(b) ? 1 : -1);
 const ag = (d, i) => C.agency(d, i);
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
 function Tabs({ base, items, cur }) {
   return html`<nav class="tabs"><div class="wrap">${items.map(([k, t]) => html`<a key=${k} href=${`#${base}-${k}`} aria-current=${k === cur ? 'page' : null}>${t}</a>`)}</div></nav>`;
@@ -17,102 +18,150 @@ const Truck = () => html`<svg viewBox="0 0 600 300" role="img" aria-label="Camio
   <path d="M160 238h418v12H160z" fill="#14171a"/>
   ${[226, 290, 512].map(x => html`<g key=${x}><circle cx=${x} cy="246" r="29" fill="#14171a"/><circle cx=${x} cy="246" r="14" fill="#b8b4ae"/><circle cx=${x} cy="246" r="5" fill="#14171a"/></g>`)}
   <path d="M38 208h70v56H38z" fill="#c98b52"/><path d="M38 208h70v14H38z" fill="#dba46d"/><path d="M66 208h13v56H66z" fill="#f0d3b0"/><path d="M52 164h48v44H52z" fill="#b87840"/><path d="M52 164h48v11H52z" fill="#dba46d"/><path d="M71 164h10v44H71z" fill="#f0d3b0"/></svg>`;
-
-const EV = { created: 'Colis enregistré', pickup_scan: 'Chargé, en route', hub_scan: 'Trié à l’entrepôt', arrival_scan: 'Arrivé en agence', client_pickup: 'Remis au destinataire' };
+const EV = { created: 'Enregistré au guichet', pickup_scan: 'Chargé, en route', hub_scan: 'Trié à l’entrepôt', arrival_scan: 'Arrivé en agence', client_pickup: 'Remis au client', edited: 'Coordonnées corrigées', cancelled: 'Annulé', damaged: 'Dommage signalé', lost: 'Déclaré perdu', found: 'Retrouvé', refused: 'Refusé, retour à l’expéditeur', unclaimed: 'Non retiré, retour à l’expéditeur' };
 function Client({ d }) {
   const [code, setCode] = useState(() => store.get('rc-track', '')), [v, set] = useState(code);
   const show = c => { store.set('rc-track', c); setCode(c); set(c); };
   const s = code ? C.publicView(d, code) : null;
-  const samples = [d.shipments.find(x => x.status === 'arrived_at_agency'), d.shipments.find(x => x.status === 'in_transit')].filter(Boolean);
+  const multi = d.orders.find(o => { const l = C.live(d, o.id); return l.length > 1 && l.some(x => x.status === 'arrived_at_agency'); }), way = d.shipments.find(x => x.status === 'in_transit');
+  const demo = [multi && ['Lien personnel, arrivé', multi.pickup_token], way && ['Lien personnel, en route', C.order(d, way.order_id).pickup_token], multi && ['Numéro d’étiquette seul', C.live(d, multi.id)[0].tracking_code]].filter(Boolean);
   return html`<section class="hero"><div class="wrap"><div class="say"><h1>Où est votre colis ?</h1>
       <div class="track"><form onSubmit=${e => { e.preventDefault(); show(v.trim()); }}><input id="track" value=${v} onInput=${e => set(e.target.value)} aria-label="Numéro de suivi ou code de retrait" placeholder="COL-2026-000123" autoComplete="off"/><button class="btn main">Suivre</button></form>
-      <small>Numéro de suivi, ou code de retrait inscrit sur votre reçu.</small></div></div><${Truck}/></div></section>
-  <main class="wrap col" style=${{ gap: 28 }}>${s ? html`<${Tracking} s=${s}/>` : code ? html`<div class="res err" role="status"><b>Aucun colis pour ce code</b><span>Vérifiez les lettres et les chiffres sur votre reçu.</span></div>` : null}
-    <div class="demo"><small>Démonstration : ouvrez la page comme le ferait un client</small><div class="chips">${samples.flatMap(x => [
-      html`<button key=${x.pickup_token} onClick=${() => show(x.pickup_token)}>Lien personnel, ${C.STATUS[x.status].toLowerCase()} · <span class="code">${x.pickup_token}</span></button>`,
-      html`<button key=${x.id} onClick=${() => show(x.tracking_code)}>Numéro seul · <span class="code">${x.tracking_code}</span></button>`])}</div></div></main>`;
+      <small>Numéro de l’étiquette, ou code PK de votre reçu.</small></div></div><${Truck}/></div></section>
+  <main class="wrap col" style=${{ gap: 40 }}>${s ? html`<${Tracking} s=${s}/>` : code ? html`<div class="res err" role="status"><b>Aucun colis pour ce code</b><span>Vérifiez les lettres et les chiffres sur votre reçu.</span></div>` : null}
+    <div class="demo"><small>Démonstration : ouvrez la page comme le ferait un client</small><div class="chips">${demo.map(([t, c]) => html`<button key=${c} onClick=${() => show(c)}>${t} · <span class="code">${c}</span></button>`)}</div></div>
+    <${Network} d=${d}/></main>`;
 }
+function Network({ d }) {
+  const [sel, setSel] = useState(''), lands = new Set(d.agencies.map(a => a.country));
+  return html`<section class="col" style=${{ gap: 18 }}><div><h2 style=${{ fontSize: 34 }}>Nos agences au Maroc et en Europe</h2><p class="soft">${plural(d.agencies.filter(a => !a.is_warehouse_hub).length, 'agence', 'agences')} dans ${plural(lands.size, 'pays', 'pays')}. Sites fictifs, pour la démonstration.</p></div>
+    <div class="net"><${NetMap} d=${d} sel=${sel} pick=${setSel}/><ul class="sites">${d.agencies.map(a => html`<li key=${a.id}><button aria-expanded=${sel === a.id} onClick=${() => setSel(sel === a.id ? '' : a.id)}><b>${a.city}, ${C.COUNTRIES[a.country].name}</b><span>${a.is_warehouse_hub ? 'Entrepôt de tri' : 'Agence ' + a.name} · ${a.code}</span>${sel === a.id ? html`<span>${a.address}, ${a.postal_code} ${a.city}<br/>${a.hours}<br/>${a.phone}</span>` : null}</button></li>`)}</ul></div></section>`;
+}
+const SAY = { created: 'enregistré', in_transit: 'en route', at_hub: 'à l’entrepôt', arrived_at_agency: 'arrivé', delivered: 'remis', lost: 'introuvable, l’agence s’en occupe', cancelled: 'annulé' };
 function Tracking({ s }) {
-  const at = { created: 0, in_transit: 1, at_hub: 1, arrived_at_agency: 2, delivered: 3 }[s.status];
-  const say = { created: 'Votre colis est enregistré', in_transit: 'Votre colis est en route', at_hub: 'Votre colis est à l’entrepôt', arrived_at_agency: 'Votre colis est arrivé', delivered: 'Votre colis a été remis' }[s.status];
-  return html`<section class="col" style=${{ gap: 24 }}><div><h2 style=${{ fontSize: 34 }}>${say}</h2><p class="soft"><span class="code">${s.tracking_code}</span> · ${dec(s.weight_kg)} kg · ${s.from} → ${s.to.name}</p></div>
-    <ol class="steps">${['Enregistré', s.status === 'at_hub' ? 'À l’entrepôt' : 'En transit', 'En agence', 'Remis'].map((t, i) => html`<li key=${i} class=${(i <= at ? 'done ' : '') + (i === at ? 'now' : '')}>${t}</li>`)}</ol>
-    <div class="grid2"><div class="col"><h3>Historique</h3><ul class="hist">${s.events.map((e, i) => html`<li key=${i}><span class="soft num">${when(e.at)}</span><span><b>${EV[e.action]}</b><br/>${e.where}</span></li>`)}</ul></div>
-    <div class="col">${s.pickup_token ? html`<h3>Présentez ce QR code pour le retrait</h3><div class="ticket"><${QR} text=${s.pickup_token}/><b>${s.pickup_token}</b><span>${s.recipient_name}</span></div>${s.due ? html`<div class="res warn"><b>${eur(s.due)} à payer</b><span>Le règlement se fait en agence, avant la remise.</span></div>` : null}`
-      : s.status === 'arrived_at_agency' ? html`<div class="res warn"><b>QR code de retrait masqué</b><span>Le numéro de suivi figure sur le carton. Pour retirer le colis, utilisez le code de votre reçu.</span></div>`
-        : s.status !== 'delivered' && s.private ? html`<div class="res warn"><b>Bientôt disponible</b><span>Votre QR code de retrait s’affichera ici dès l’arrivée en agence.</span></div>` : null}
-      <h3>Agence de retrait</h3><p><b>${s.to.name}</b><br/>${s.to.address}<br/>${s.to.postal_code} ${s.to.city}<br/>${s.to.hours}<br/>${s.to.phone}</p></div></div></section>`;
+  const n = s.parcels.length, back = s.parcels.some(p => p.returning && p.status !== 'delivered'), rank = { created: 0, in_transit: 1, at_hub: 1, arrived_at_agency: 2, delivered: 3 };
+  const cnt = k => s.parcels.filter(p => p.status === k).length;
+  const title = back ? 'Votre colis revient à l’expéditeur' : n === 1 ? `Votre colis est ${SAY[s.parcels[0].status]}` : cnt('arrived_at_agency') ? `${cnt('arrived_at_agency')} colis sur ${n} à retirer` : cnt('delivered') === n ? 'Vos colis ont été remis' : `Vos ${n} colis sont suivis`;
+  return html`<section class="col" style=${{ gap: 24 }}><div><h2 style=${{ fontSize: 34 }}>${title}</h2><p class="soft">${s.from} → ${s.to.name}</p></div>
+    <div class="grid2"><div class="col" style=${{ gap: 28 }}>${s.parcels.map(p => html`<div class="col" key=${p.id}><div class="row between"><b class="code">${p.tracking_code}</b><span class="soft">${dec(p.weight_kg)} kg · ${p.label}</span></div>
+      ${rank[p.status] >= 0 && !p.returning ? html`<ol class="steps">${['Enregistré', p.status === 'at_hub' ? 'À l’entrepôt' : 'En transit', 'En agence', 'Remis'].map((t, i) => html`<li key=${i} class=${(i <= rank[p.status] ? 'done ' : '') + (i === rank[p.status] ? 'now' : '')}>${t}</li>`)}</ol>` : null}
+      <details open=${n === 1}><summary>Historique</summary><ul class="hist">${p.events.map((e, i) => html`<li key=${i}><span class="soft num">${when(e.at)}</span><span><b>${EV[e.action]}</b><br/>${e.where}</span></li>`)}</ul></details></div>`)}</div>
+    <div class="col">${s.pickup_token ? html`<h3>Présentez ce QR code pour le retrait</h3><div class="ticket"><${QR} text=${s.pickup_token}/><b>${s.pickup_token}</b><span>${s.recipient_name}</span></div>`
+      : s.private ? (s.parcels.every(p => p.status === 'delivered') ? null : html`<div class="res warn"><b>Pas encore à retirer</b><span>Votre QR code de retrait s’affichera ici dès l’arrivée en agence.</span></div>`)
+        : s.parcels[0].status === 'arrived_at_agency' ? html`<div class="res warn"><b>QR code de retrait masqué</b><span>Ce numéro figure sur le carton. Pour retirer le colis, utilisez le code de votre reçu.</span></div>` : null}
+      ${s.due ? html`<div class="res warn"><b>${money(s.due.amount, s.due.cur)} à payer</b><span>Le règlement se fait au guichet, avant la remise.</span></div>` : null}
+      <h3>Agence de retrait</h3><p><b>${s.to.name}</b><br/>${s.to.address}<br/>${s.to.postal_code} ${s.to.city}, ${C.COUNTRIES[s.to.country].name}<br/>${s.to.hours}<br/>${s.to.phone}</p></div></div></section>`;
 }
 
-/* ================= AGENCE / ENTREPÔT ================= */
-const BLANK = { destination_agency_id: '', sender_name: '', sender_phone: '', sender_address: '', sender_postal_code: '', sender_city: '', recipient_name: '', recipient_phone: '', recipient_email: '', recipient_address: '', recipient_postal_code: '', recipient_city: '', weight_kg: '', length_cm: '', width_cm: '', height_cm: '', payment_status: 'paid' };
+/* ================= AGENCE : GUICHET ================= */
 const numb = v => parseFloat(String(v).replace(',', '.')) || 0;
-function NewParcel({ d, act, u, openLabel }) {
-  const [f, setF] = useState(() => ({ ...BLANK, ...store.get('rc-draft', {}) })), [err, setErr] = useState({}), [last, setLast] = useState(null);
-  const up = (k, v) => { const n = { ...f, [k]: v }; setF(n); store.set('rc-draft', n); if (err[k]) setErr({ ...err, [k]: null }); };
-  const me = ag(d, u.agency_id), to = ag(d, f.destination_agency_id);
-  const p = { weight_kg: numb(f.weight_kg), length_cm: numb(f.length_cm), width_cm: numb(f.width_cm), height_cm: numb(f.height_cm) };
-  const full = Object.values(p).every(x => x > 0), vol = C.volWeight(p.length_cm, p.width_cm, p.height_cm), q = to && full ? C.clientPrice(d, me, to, p) : null;
-  const F = (k, label, cls, extra = {}) => html`<${Field} key=${k} id=${'np-' + k} label=${label} cls=${cls} err=${err[k]} value=${f[k]} onInput=${e => up(k, e.target.value)} autoComplete="off" ...${extra}/>`;
+const FORMATS = { S: ['Petit carton', 30, 20, 20], M: ['Carton moyen', 45, 35, 30], L: ['Grand carton', 60, 40, 40], V: ['Valise', 70, 45, 30], X: ['Grand sac', 80, 50, 40] };
+const NOBODY = { name: '', phone: '', city: '', address: '', postal_code: '', email: '' };
+const NEWP = () => ({ key: Math.random().toString(36).slice(2), weight_kg: '', length_cm: '', width_cm: '', height_cm: '' });
+const EMPTY = () => ({ sender: NOBODY, recipient: NOBODY, to: '', contents: '', value: '', pay: 'cash', given: '', parcels: [NEWP()] });
+
+function Person({ d, k, title, p, set, err, usual = [], children }) {
+  const q = p.id ? '' : C.digits(p.phone).length >= 3 ? p.phone : p.name, hits = C.searchCustomers(d, q);
+  const up = (f, v) => set({ ...p, id: null, [f]: v }), pick = c => set({ ...NOBODY, ...c });
+  const F = (f, l, cls, x = {}) => html`<${Field} id=${`g-${k}-${f}`} label=${l} cls=${cls} err=${err[`${k}-${f}`]} value=${p[f]} onInput=${e => up(f, e.target.value)} autoComplete="off" ...${x}/>`;
+  const list = hits.length ? hits : !p.name && !p.phone ? usual : [];
+  return html`<fieldset><legend>${title}</legend><div class="fields">${children}${F('phone', 'Téléphone', 's3', { type: 'tel' })}${F('name', 'Nom', 's3')}</div>
+    ${list.length ? html`<div class="known"><small style=${{ width: '100%' }}>${hits.length ? 'Déjà client, touchez pour remplir' : 'Destinataires habituels de ce client'}</small>${list.map(c => html`<button type="button" key=${c.id} onClick=${() => pick(c)}><b>${c.name}</b><br/>${c.phone} · ${c.city}</button>`)}</div>` : null}
+    <div class="fields" style=${{ marginTop: 12 }}>${F('city', 'Ville', 's3')}${F('postal_code', 'Code postal (facultatif)', 's3')}${F('address', 'Adresse (facultatif)', '')}</div></fieldset>`;
+}
+function Desk({ d, act, u, print }) {
+  const me = ag(d, u.agency_id), cur = C.curOf(me), dk = 'rc-desk-' + u.id;
+  const [f, setF] = useState(() => ({ ...EMPTY(), ...store.get(dk, {}) })), [err, setErr] = useState({}), [last, setLast] = useState(null);
+  const put = n => { setF(n); store.set(dk, n); }, up = (k, v) => { put({ ...f, [k]: v }); setErr({}); };
+  const to = ag(d, f.to), nums = f.parcels.map(p => ({ weight_kg: numb(p.weight_kg), length_cm: numb(p.length_cm), width_cm: numb(p.width_cm), height_cm: numb(p.height_cm) }));
+  const ready = p => Object.values(p).every(x => x > 0), quotes = nums.map(p => to && ready(p) ? C.clientPrice(d, me, to, p) : null);
+  const prices = quotes.map(q => q ? C.local(q.price, me, d.tariffs.mad) : 0), total = C.r2(prices.reduce((a, b) => a + b, 0)), cu = to && C.customs(d, me, to), value = numb(f.value), given = numb(f.given);
+  const valueEur = cur === 'MAD' ? C.r2(value / d.tariffs.mad) : value;
+  const upP = (i, x) => up('parcels', f.parcels.map((p, j) => j === i ? { ...p, ...x } : p));
   const submit = e => {
     e.preventDefault(); const b = {};
-    for (const k of Object.keys(BLANK)) if (k !== 'recipient_email' && !String(f[k]).trim()) b[k] = 'À remplir';
-    for (const k of ['sender_postal_code', 'recipient_postal_code']) if (!b[k] && !/^\d{5}$/.test(f[k].trim())) b[k] = '5 chiffres';
-    for (const k of ['sender_phone', 'recipient_phone']) if (!b[k] && f[k].replace(/\D/g, '').length < 10) b[k] = 'Numéro incomplet';
-    if (f.recipient_email && !/^\S+@\S+\.\S+$/.test(f.recipient_email)) b.recipient_email = 'Adresse invalide';
-    for (const k in p) if (!b[k] && p[k] <= 0) b[k] = 'Plus grand que 0';
+    for (const k of ['sender', 'recipient']) { if (C.digits(f[k].phone).length < 8) b[k + '-phone'] = 'Numéro incomplet'; if (!f[k].name.trim()) b[k + '-name'] = 'À remplir'; if (k === 'recipient' && !f.to) b.to = 'À choisir'; if (!f[k].city.trim()) b[k + '-city'] = 'À remplir'; }
+    nums.forEach((p, i) => { for (const k in p) if (p[k] <= 0) b[`p${i}-${k}`] = 'À remplir'; });
+    if (cu && !f.contents.trim()) b.contents = 'À remplir'; if (cu && !(value > 0)) b.value = 'À remplir';
+    if (f.pay === 'cash' && f.given && given < total) b.given = 'Montant insuffisant';
     setErr(b); const k = Object.keys(b)[0];
-    if (k) return document.getElementById('np-' + k)?.focus();
-    const r = act(x => C.createShipment(x, u.id, { ...f, ...p, origin_agency_id: me.id }));
-    if (r.ok) { setF(BLANK); store.set('rc-draft', BLANK); setLast(r.s.id); openLabel(r.s.id); }
+    if (k) return document.getElementById('g-' + k)?.focus();
+    const r = act(x => C.createOrder(x, u.id, { origin_agency_id: me.id, destination_agency_id: f.to, sender: f.sender, recipient: f.recipient, contents: cu ? f.contents : '', declared_value: cu ? valueEur : 0, pay: f.pay, parcels: nums }));
+    if (r.ok) { put(EMPTY()); setLast(r.o.id); print({ o: r.o.id }); scrollTo(0, 0); } else setErr({ form: r.title + '. ' + r.text });
   };
-  const person = (k, mail) => [F(k + '_name', 'Nom', 's3'), F(k + '_phone', 'Téléphone', 's3', { type: 'tel' }), mail ? F(k + '_email', 'E-mail (facultatif)', '', { type: 'email' }) : null, F(k + '_address', 'Adresse', ''), F(k + '_postal_code', 'Code postal', 's2', { inputMode: 'numeric' }), F(k + '_city', 'Ville', 's4')];
-  return html`<form class="col" style=${{ gap: 28 }} onSubmit=${submit} noValidate><div class="row between"><h1>Nouveau colis</h1>
-      <button type="button" class="link" onClick=${() => { const n = { ...BLANK, ...{ destination_agency_id: d.agencies.find(a => !a.is_warehouse_hub && a.id !== me.id)?.id || '', sender_name: 'Alice Martin', sender_phone: '06 39 98 51 51', sender_address: '5 rue du Départ', sender_postal_code: me.postal_code, sender_city: me.city, recipient_name: 'Louis Renard', recipient_phone: '06 39 98 62 62', recipient_email: 'louis@exemple.fr', recipient_address: '9 rue de l’Arrivée', recipient_postal_code: '69003', recipient_city: 'Lyon', weight_kg: '4,5', length_cm: '40', width_cm: '30', height_cm: '25' } }; setF(n); setErr({}); store.set('rc-draft', n); }}>Remplir avec un exemple</button></div>
-    ${last && C.agency(d, me.id) ? html`<div class="res ok row between"><b>${d.shipments.find(s => s.id === last)?.tracking_code} enregistré</b><button type="button" class="btn small" onClick=${() => openLabel(last)}>Revoir l’étiquette</button></div>` : null}
-    <div class="grid2"><fieldset><legend>Départ : ${me.name} (${me.code})</legend><div class="fields">${person('sender')}</div></fieldset>
-      <fieldset><legend>Arrivée</legend><div class="fields"><${Field} as="select" id="np-destination_agency_id" label="Agence d’arrivée" err=${err.destination_agency_id} value=${f.destination_agency_id} onChange=${e => up('destination_agency_id', e.target.value)}><option value="">Choisir une agence</option>${d.agencies.filter(a => !a.is_warehouse_hub && a.id !== me.id).map(a => html`<option key=${a.id} value=${a.id}>${a.code} · ${a.name}</option>`)}</${Field}>${person('recipient', true)}</div></fieldset></div>
-    <div class="grid2"><fieldset><legend>Colis</legend><div class="fields">${F('weight_kg', 'Poids (kg)', '', { inputMode: 'decimal' })}${F('length_cm', 'Longueur (cm)', 's2', { inputMode: 'decimal' })}${F('width_cm', 'Largeur (cm)', 's2', { inputMode: 'decimal' })}${F('height_cm', 'Hauteur (cm)', 's2', { inputMode: 'decimal' })}</div><p class="soft" style=${{ marginTop: 10 }}>Poids volumétrique : ${vol ? dec(vol) + ' kg' : 'saisissez les dimensions'}</p></fieldset>
-      <div class="panel"><h3>Prix client</h3><span class="price">${q ? eur(q.price) : '—'}</span><p class="soft">${q ? `Tarif ${q.zone === 'local' ? 'local' : 'national'}, ${dec(q.kg)} kg facturés (${q.kg > p.weight_kg ? 'poids volumétrique' : 'poids réel'}).` : 'Choisissez l’arrivée, le poids et les dimensions.'}</p>
-        <${Field} as="select" id="np-payment_status" label="Paiement" value=${f.payment_status} onChange=${e => up('payment_status', e.target.value)}><option value="paid">Encaissé maintenant</option><option value="pending">À payer au retrait</option></${Field}>
-        <button class="btn main big">Enregistrer et éditer l’étiquette</button></div></div></form>`;
+  const sample = () => { const c = n => d.customers.find(x => x.name === n) || NOBODY, far = me.country === 'MA' ? 'a1' : 'a2', other = me.id === far ? 'a3' : far; put({ ...EMPTY(), to: other, sender: c(me.country === 'MA' ? 'Salma Idrissi' : 'Youssef Amrani'), recipient: c(me.country === 'MA' ? 'Karim Haddad' : 'Khadija Amrani'), contents: 'Vêtements, jouets', value: cur === 'MAD' ? '900' : '80', given: '', parcels: [{ ...NEWP(), weight_kg: '11,4', length_cm: '60', width_cm: '40', height_cm: '40' }, { ...NEWP(), weight_kg: '4,2', length_cm: '30', width_cm: '20', height_cm: '20' }] }); setErr({}); };
+  const lo = last && C.order(d, last);
+  return html`<form class="col" style=${{ gap: 24 }} onSubmit=${submit} noValidate><div class="row between"><h1>Guichet ${me.name}</h1><button type="button" class="link" onClick=${sample}>Remplir avec un exemple</button></div>
+    ${lo ? html`<div class="res ok row between"><b>${lo.order_code} enregistré</b><button type="button" class="btn small" onClick=${() => print({ o: last })}>Étiquettes et reçu</button></div>` : null}
+    <div class="desk"><div class="col" style=${{ gap: 32 }}>
+      <${Person} d=${d} k="sender" title="Client au guichet" p=${f.sender} set=${p => up('sender', p)} err=${err}/>
+      <${Person} d=${d} k="recipient" title="Destinataire" p=${f.recipient} set=${p => up('recipient', p)} err=${err} usual=${f.sender.id ? C.usualRecipients(d, f.sender.id) : []}>
+        <${Field} as="select" id="g-to" label="Agence d’arrivée" err=${err.to} value=${f.to} onChange=${e => up('to', e.target.value)}><option value="">Choisir une agence</option>${d.agencies.filter(a => !a.is_warehouse_hub && a.id !== me.id).map(a => html`<option key=${a.id} value=${a.id}>${C.COUNTRIES[a.country].name} · ${a.name} (${a.code})</option>`)}</${Field}></${Person}>
+      <fieldset><legend>Pesée</legend>${f.parcels.map((p, i) => { const q = quotes[i], fm = Object.keys(FORMATS).find(k => FORMATS[k].slice(1).join() === [p.length_cm, p.width_cm, p.height_cm].join()) || '';
+        const N = (k, l) => html`<${Field} id=${`g-p${i}-${k}`} label=${l} cls="s2" err=${err[`p${i}-${k}`]} inputMode="decimal" value=${p[k]} onInput=${e => upP(i, { [k]: e.target.value })} autoComplete="off"/>`;
+        return html`<div class="box" key=${p.key}><div class="row between"><h3>Colis ${i + 1}</h3>${f.parcels.length > 1 ? html`<button type="button" class="link" onClick=${() => up('parcels', f.parcels.filter((_, j) => j !== i))}>Retirer</button>` : null}</div>
+          <div class="fields"><${Field} id=${`g-p${i}-weight_kg`} label="Poids sur la balance (kg)" cls="s3 weigh" err=${err[`p${i}-weight_kg`]} inputMode="decimal" value=${p.weight_kg} onInput=${e => upP(i, { weight_kg: e.target.value })} autoComplete="off"/>
+            <${Field} as="select" id=${`g-p${i}-format`} label="Format" cls="s3" value=${fm} onChange=${e => { const x = FORMATS[e.target.value]; if (x) upP(i, { length_cm: String(x[1]), width_cm: String(x[2]), height_cm: String(x[3]) }); }}><option value="">À mesurer</option>${Object.entries(FORMATS).map(([k, x]) => html`<option key=${k} value=${k}>${x[0]} (${x.slice(1).join(' × ')})</option>`)}</${Field}>
+            ${N('length_cm', 'Longueur (cm)')}${N('width_cm', 'Largeur (cm)')}${N('height_cm', 'Hauteur (cm)')}</div>
+          ${q ? html`<p class="sum"><span class="soft">${dec(q.kg)} kg facturés, ${q.kg > nums[i].weight_kg ? 'selon le volume' : 'selon la balance'}</span><b class="num">${money(prices[i], cur)}</b></p>` : null}</div>`; })}
+        <button type="button" class="btn" style=${{ marginTop: 12 }} onClick=${() => up('parcels', [...f.parcels, NEWP()])}>Ajouter un colis</button></fieldset>
+      ${cu ? html`<fieldset><legend>Contenu déclaré</legend><div class="fields"><${Field} id="g-contents" label="Contenu" cls="s4" err=${err.contents} value=${f.contents} onInput=${e => up('contents', e.target.value)} placeholder="Vêtements, livres…" autoComplete="off"/><${Field} id="g-value" label=${`Valeur (${cur === 'MAD' ? 'DH' : '€'})`} cls="s2" err=${err.value} inputMode="decimal" value=${f.value} onInput=${e => up('value', e.target.value)} autoComplete="off"/></div>
+        <p class="soft" style=${{ marginTop: 10 }}>${cu.limit && valueEur > cu.eur ? `Au-dessus de ${money(cu.limit, cu.cur)}, prévenez le client : des droits et taxes sont possibles à l’arrivée.` : `Nécessaire entre ${C.COUNTRIES[me.country].name} et ${C.COUNTRIES[to.country].name}, pour la douane.`}</p></fieldset>` : null}</div>
+    <aside class="panel"><h2>À payer</h2><span class="price">${total ? money(total, cur) : '—'}</span><p class="soft">${total ? `${plural(f.parcels.length, 'colis', 'colis')}, ${dec(nums.reduce((n, p) => n + p.weight_kg, 0))} kg, tarif ${C.ZONE[quotes.find(Boolean).zone]}` : 'Choisissez l’arrivée et pesez les colis.'}</p>
+      <div class="opts" role="radiogroup" aria-label="Paiement">${[['cash', 'Espèces'], ['card', 'Carte'], ['later', 'Au retrait']].map(([k, t]) => html`<label key=${k}><input type="radio" name="pay" id=${'g-pay-' + k} checked=${f.pay === k} onChange=${() => up('pay', k)}/><span>${t}</span></label>`)}</div>
+      ${f.pay === 'cash' ? html`<${Field} id="g-given" label=${`Reçu du client (${cur === 'MAD' ? 'DH' : '€'}, facultatif)`} err=${err.given} inputMode="decimal" value=${f.given} onInput=${e => up('given', e.target.value)} autoComplete="off"/>${given > total && total ? html`<p class="sum"><span>À rendre</span><b style=${{ fontSize: 22 }}>${money(C.r2(given - total), cur)}</b></p>` : null}` : f.pay === 'later' ? html`<p class="soft">Le destinataire paiera avant la remise.</p>` : null}
+      ${err.form ? html`<p class="bad" role="alert">${err.form}</p>` : null}${Object.keys(err).filter(k => k !== 'form' && err[k]).length ? html`<p class="bad" role="alert">Il manque des informations, signalées en rouge.</p>` : null}
+      <button class="btn main big">${f.pay === 'later' ? 'Valider' : 'Encaisser et valider'}</button></aside></div></form>`;
+}
+function Till({ d, u, act }) {
+  const today = new Date(), iso = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const [on, setOn] = useState(iso(today)), me = ag(d, u.agency_id), cur = C.curOf(me);
+  const rows = d.payments.filter(p => p.agency_id === me.id && iso(p.created_at) === on).sort(by(p => p.created_at)), sum = m => C.r2(rows.filter(p => !m || p.method === m).reduce((n, p) => n + p.amount, 0));
+  const wait = d.orders.filter(o => o.payment_status === 'pending' && o.destination_agency_id === me.id && C.live(d, o.id).some(s => s.status === 'arrived_at_agency'));
+  return html`<div class="col" style=${{ gap: 20 }}><div class="row between"><h1>Caisse ${me.name}</h1><${Field} id="till-day" type="date" label="Jour" max=${iso(today)} value=${on} onInput=${e => e.target.value && setOn(e.target.value)}/></div>
+    <div class="kpis"><div><b>${money(sum('cash'), cur)}</b>en espèces, dans le tiroir</div><div><b>${money(sum('card'), cur)}</b>par carte</div><div><b>${money(sum(), cur)}</b>total du jour</div></div>
+    <${Table} rows=${rows} empty="Aucun encaissement ce jour-là." cols=${[['Heure', p => html`<span class="num">${new Date(p.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>`], ['Envoi', p => html`<span class="code">${C.order(d, p.order_id).order_code}</span>`], ['Client', p => d.customers.find(c => c.id === C.order(d, p.order_id).sender_id)?.name], ['Paiement', p => C.METHOD[p.method]], ['Agent', p => C.user(d, p.user_id)?.name], ['Montant', p => html`<b class=${'num' + (p.amount < 0 ? ' bad' : '')}>${money(p.amount, cur)}</b>`]]}/>
+    ${wait.length ? html`<h2>À encaisser au retrait</h2><${Table} rows=${wait} cols=${[['Envoi', o => html`<span class="code">${o.order_code}</span>`], ['Destinataire', o => d.customers.find(c => c.id === o.recipient_id)?.name], ['Montant', o => html`<b class="num">${money(C.due(d, o, me), cur)}</b>`]]}/>` : null}</div>`;
 }
 
-const MODES = { depart: ['Départ', 'Sortie de stock'], hub: ['Dispatch', 'Entrée en entrepôt'], arrivee: ['Arrivée', 'Entrée en stock'], retrait: ['Retrait client', 'Remise au destinataire'] };
+/* ================= AGENCE / ENTREPÔT : SCAN ET STOCK ================= */
+const MODES = { depart: ['Départ', 'Sortie de stock'], hub: ['Dispatch', 'Entrée en entrepôt'], arrivee: ['Arrivée', 'Entrée en stock'], retrait: ['Retrait client', 'Remise au client'] };
+const Wa = ({ d, s, cls = 'btn small' }) => html`<a class=${cls} target="_blank" rel="noopener" href=${C.whatsapp(d, s)}>Prévenir par WhatsApp</a>`;
 function Scan({ d, act, u }) {
-  const me = ag(d, u.agency_id), modes = me.is_warehouse_hub ? ['hub', 'depart'] : ['arrivee', 'retrait', 'depart'];
-  const [m, setM] = useState(modes[0]), [r, setR] = useState(null), [n, setN] = useState(0), [tok, setTok] = useState(null);
+  const me = ag(d, u.agency_id), modes = me.is_warehouse_hub ? ['hub', 'depart'] : ['arrivee', 'retrait', 'depart'], cur = C.curOf(me);
+  const [m, setM] = useState(modes[0]), [r, setR] = useState(null), [n, setN] = useState(0), [tok, setTok] = useState(null), [who, setWho] = useState('');
   const pick = k => { setM(k); setR(null); setTok(null); setN(0); };
   const fn = { depart: C.scanDeparture, hub: C.scanHub, arrivee: C.scanArrival }[m];
   const scan = code => {
-    if (m === 'retrait') { const x = C.checkPickup(d, u, code); setTok(x.ok ? x.s.pickup_token : null); setR(x.ok ? null : x); return x; }
+    if (m === 'retrait') { const x = C.checkPickup(d, u, code); setTok(x.ok ? x.o.pickup_token : null); if (x.ok) setWho(C.owner(x.here[0])); setR(x.ok ? null : x); return x; }
     const x = act(y => fn(y, u, code)); setR(x); if (x.ok) setN(n + 1); return x;
   };
-  const w = tok && d.shipments.find(s => s.pickup_token === tok);
-  const transit = d.shipments.filter(s => s.status === 'in_transit');
-  const wait = me.is_warehouse_hub ? C.expectedAt(d, me.id) : transit.filter(s => s.destination_agency_id === me.id);
-  const demo = m === 'retrait' ? C.stockOf(d, me.id).filter(s => s.status === 'arrived_at_agency').map(s => [s.pickup_token, s.recipient_name])
-    : m === 'depart' ? C.stockOf(d, me.id).filter(s => s.status !== 'arrived_at_agency' && !(C.linkOf(d, s.id) && C.trip(d, C.linkOf(d, s.id).trip_id).status === 'open')).map(s => [s.tracking_code, 'vers ' + ag(d, s.destination_agency_id).code])
+  const w = tok && C.checkPickup(d, u, tok), transit = d.shipments.filter(s => s.status === 'in_transit');
+  const wait = me.is_warehouse_hub ? transit.filter(s => s.heading_to === me.id) : transit.filter(s => s.destination_agency_id === me.id);
+  const stock = C.stockOf(d, me.id), tokens = [...new Set(stock.filter(s => s.status === 'arrived_at_agency').map(s => s.order_id))].map(i => C.order(d, i));
+  const demo = m === 'retrait' ? tokens.map(o => [o.pickup_token, C.owner(C.live(d, o.id).find(s => s.status === 'arrived_at_agency'))])
+    : m === 'depart' ? stock.filter(s => s.status !== 'arrived_at_agency' && !(C.linkOf(d, s.id) && C.trip(d, C.linkOf(d, s.id).trip_id).status === 'open')).map(s => [s.tracking_code, 'vers ' + ag(d, s.destination_agency_id).code])
       : wait.map(s => [s.tracking_code, 'de ' + s.origin_agency_code]);
-  const s = r?.s && d.shipments.find(x => x.id === r.s.id);
+  const s = r?.s && C.parcel(d, r.s.id), owe = w?.ok ? C.due(d, w.o, me) : 0;
   return html`<div class="col" style=${{ gap: 20 }}><h1>Scanner</h1><div class="modes">${modes.map(k => html`<button key=${k} aria-pressed=${m === k} onClick=${() => pick(k)}>${MODES[k][0]}<br/><small style=${{ color: 'inherit' }}>${MODES[k][1]}</small></button>`)}</div>
     <${ScanBox} key=${m} id=${'scan-' + m} placeholder=${m === 'retrait' ? 'QR du client : PK-…' : 'Colis : COL-…'} onScan=${scan} demo=${demo}/>
-    ${r?.dispatch && s ? html`<div class="route"><div>Origine<b>${s.origin_agency_code}</b>${s.origin_agency_name}</div><div>Destination finale<b>${ag(d, s.destination_agency_id).code}</b>${ag(d, s.destination_agency_id).name}, ${ag(d, s.destination_agency_id).city}</div></div>` : null}
-    <${Result} r=${r}/>
-    ${w ? html`<div class="panel"><div class="row between"><h2 style=${{ fontSize: 38 }}>${w.recipient_name}</h2><span class=${'tag ' + (w.payment_status === 'pending' ? 'err' : 'ok')} style=${{ fontSize: 24, padding: '6px 14px' }}>${w.payment_status === 'pending' ? 'À PAYER' : C.PAY[w.payment_status].toUpperCase()}</span></div>
-      <p style=${{ fontSize: 19 }}>1 colis · ${dec(w.weight_kg)} kg · ${w.length_cm} × ${w.width_cm} × ${w.height_cm} cm<br/>Origine <b>${w.origin_agency_code}</b> · <span class="code">${w.tracking_code}</span></p>
-      <div class="row">${w.payment_status === 'pending' ? html`<button class="btn big" onClick=${() => act(x => C.setPayment(x, w.id, 'paid'))}>Encaisser ${eur(w.client_price_paid)}</button>` : null}
-      <button class="btn main big" disabled=${w.payment_status === 'pending'} onClick=${() => { const x = act(y => C.confirmPickup(y, u, tok)); setR(x); if (x.ok) { setTok(null); setN(n + 1); } }}>Confirmer la remise</button><button class="btn big" onClick=${() => setTok(null)}>Annuler</button></div></div>` : null}
+    ${r?.dispatch && s ? html`<div class="route"><div>Origine<b>${s.origin_agency_code}</b>${s.origin_agency_name}</div><div>${s.returning ? 'Retour vers' : 'Destination finale'}<b>${ag(d, s.destination_agency_id).code}</b>${ag(d, s.destination_agency_id).name}, ${C.COUNTRIES[ag(d, s.destination_agency_id).country].name}</div></div>` : null}
+    <${Result} r=${r}/>${r?.arrived && s ? html`<div class="row"><${Wa} d=${d} s=${s} cls="btn"/></div>` : null}
+    ${w?.ok ? html`<form class="panel" onSubmit=${e => { e.preventDefault(); const x = act(y => C.confirmPickup(y, u, tok, who)); setR(x); if (x.ok) { setTok(null); setN(n + 1); } }}><div class="row between"><h2 style=${{ fontSize: 38 }}>${C.owner(w.here[0])}</h2><span class=${'tag ' + (owe ? 'err' : 'ok')} style=${{ fontSize: 24, padding: '6px 14px' }}>${w.o.payment_status === 'pending' ? 'À PAYER' : C.PAY[w.o.payment_status].toUpperCase()}</span></div>
+      <p style=${{ fontSize: 19 }}><b>${plural(w.here.length, 'colis à remettre', 'colis à remettre')}</b>${w.wait ? `, ${w.wait} pas encore ici` : ''} · origine <b>${w.here[0].origin_agency_code}</b></p>
+      <ul class="list">${w.here.map(x => html`<li key=${x.id}><span class="code">${x.tracking_code}</span><span>${dec(x.weight_kg)} kg · ${x.length_cm} × ${x.width_cm} × ${x.height_cm} cm</span>${x.incident?.type === 'damaged' ? html`<span class="tag warn">Abîmé</span>` : null}</li>`)}</ul>
+      ${owe ? html`<div class="row"><b>Encaisser ${money(owe, cur)}</b><button type="button" class="btn" onClick=${() => act(x => C.payOrder(x, u, w.o.id, 'cash'), true)}>En espèces</button><button type="button" class="btn" onClick=${() => act(x => C.payOrder(x, u, w.o.id, 'card'), true)}>Par carte</button></div>` : null}
+      <div style=${{ maxWidth: 420 }}><${Field} id="pick-who" label="Remis à" hint="Vérifiez la pièce d’identité." value=${who} onInput=${e => setWho(e.target.value)} autoComplete="off"/></div>
+      <div class="row"><button class="btn main big" disabled=${owe > 0}>Confirmer la remise</button><button type="button" class="btn big" onClick=${() => setTok(null)}>Annuler</button></div></form>` : null}
     <p class="soft">${n} scan${n > 1 ? 's' : ''} validé${n > 1 ? 's' : ''} dans ce mode${m === 'hub' || m === 'arrivee' ? ` · ${wait.length} colis encore attendu${wait.length > 1 ? 's' : ''}` : ''}</p>
     ${m === 'hub' || m === 'arrivee' ? html`<${Expected} d=${d} wait=${wait}/>` : null}</div>`;
 }
 
 const Codes = ({ d, id, label, v, set, all }) => html`<${Field} as="select" id=${id} label=${label} value=${v} onChange=${e => set(e.target.value)}><option value="">${all}</option>${d.agencies.map(a => html`<option key=${a.id} value=${a.id}>${a.code} · ${a.name}</option>`)}</${Field}>`;
-const match = (s, q) => !q || [s.tracking_code, s.recipient_name, s.sender_name].some(x => x.toLowerCase().includes(q.trim().toLowerCase()));
+const match = (d, s, q) => !q || [s.tracking_code, C.order(d, s.order_id).order_code, s.recipient_name, s.sender_name].some(x => x.toLowerCase().includes(q.trim().toLowerCase())) || (C.digits(q).length >= 4 && [s.recipient_phone, s.sender_phone].some(x => C.digits(x).includes(C.digits(q))));
 const colsFor = (d, open, extra = []) => [
-  ['Colis', s => html`<button class="link code" onClick=${() => open(s.id)}>${s.tracking_code}</button>`], ['Origine', s => html`<b>${s.origin_agency_code}</b>`], ['Destination', s => html`<b>${ag(d, s.destination_agency_id).code}</b>`],
-  ['Destinataire', s => s.recipient_name], ['Poids', s => html`<span class="num">${dec(s.weight_kg)} kg</span>`], ['Statut', s => html`<${Tag} k=${s.status} map=${C.STATUS}/>`], ...extra];
-
+  ['Colis', s => html`<button class="link code" onClick=${() => open(s.id)}>${s.tracking_code}</button>${s.count > 1 ? html` <small>${s.rank}/${s.count}</small>` : null}`], ['Origine', s => html`<b>${s.origin_agency_code}</b>`], ['Destination', s => html`<b>${ag(d, s.destination_agency_id).code}</b>`],
+  ['Pour', s => C.owner(s)], ['Poids', s => html`<span class="num">${dec(s.weight_kg)} kg</span>`], ['Statut', s => html`<${StatusTag} s=${s}/>`], ...extra];
 function Expected({ d, wait }) {
   const [o, setO] = useState(''), [t, setT] = useState('');
   const rows = wait.filter(s => (!o || s.origin_agency_id === o) && (!t || s.destination_agency_id === t)).sort((a, b) => (a.destination_agency_id + a.origin_agency_code).localeCompare(b.destination_agency_id + b.origin_agency_code));
@@ -121,27 +170,28 @@ function Expected({ d, wait }) {
 }
 function Stock({ d, act, u, open }) {
   const me = ag(d, u.agency_id), [o, setO] = useState(''), [t, setT] = useState(''), [q, setQ] = useState(''), [sel, setSel] = useState({}), [via, setVia] = useState('');
-  const stock = C.stockOf(d, me.id), rows = stock.filter(s => (!o || s.origin_agency_id === o) && (!t || s.destination_agency_id === t) && match(s, q));
-  const free = new Set(C.lottable(d, me.id).map(s => s.id)), ids = Object.keys(sel).filter(i => sel[i] && free.has(i)), chosen = stock.filter(s => ids.includes(s.id));
+  const stock = C.stockOf(d, me.id), rows = stock.filter(s => (!o || s.origin_agency_id === o) && (!t || s.destination_agency_id === t) && match(d, s, q)), late = C.late(d, me.id);
+  const free = new Set(C.lottable(d, me.id).map(s => s.id)), ids = Object.keys(sel).filter(i => sel[i] && free.has(i)), chosen = stock.filter(s => ids.includes(s.id)), hub = d.agencies.find(a => a.is_warehouse_hub && a.id !== me.id);
   const groups = {}; rows.filter(s => s.status !== 'arrived_at_agency').forEach(s => { const g = groups[s.destination_agency_id] ||= {}; g[s.origin_agency_code] = (g[s.origin_agency_code] || 0) + 1; });
-  const tt = C.totals(chosen), dest = ag(d, via), price = chosen.length && dest ? C.proPrice(d, me, dest, tt.total_weight_kg, tt.total_volume_m3) : null;
+  const tt = C.totals(chosen), dest = ag(d, via), price = chosen.length && dest ? C.proPrice(d, me, dest, tt.total_weight_kg, tt.total_volume_m3) : null, viaHub = s => hub && [me.country, ag(d, s.destination_agency_id).country].includes(hub.country), all = rows.filter(s => free.has(s.id) && viaHub(s)).map(s => s.id);
   const cols = colsFor(d, open, [['Lot', s => { const l = C.linkOf(d, s.id); return l ? html`<span class="code">${C.trip(d, l.trip_id).trip_code}</span>` : '—'; }]]);
   cols.unshift(['Choix', s => free.has(s.id) ? html`<input type="checkbox" id=${'sel-' + s.id} aria-label=${'Ajouter ' + s.tracking_code + ' au lot'} checked=${!!sel[s.id]} onChange=${e => setSel({ ...sel, [s.id]: e.target.checked })}/>` : null]);
   return html`<div class="col" style=${{ gap: 24 }}><h1>${stock.length} colis en stock à ${me.code}</h1>
-    ${Object.keys(groups).length ? html`<div class="col"><h2>À faire partir, par destination</h2><div class="grid2">${Object.entries(groups).map(([to, g]) => { const can = rows.filter(s => s.destination_agency_id === to && free.has(s.id)); return html`<div class="panel" key=${to}><div class="row between"><b class="price">${ag(d, to).code}</b><span>${ag(d, to).name}</span></div><p>${Object.entries(g).map(([c, n]) => `${n} colis de ${c}`).join(', ')}</p><button class="btn small" disabled=${!can.length} onClick=${() => { setSel(Object.fromEntries(can.map(s => [s.id, true]))); setVia(to); }}>${can.length ? `Sélectionner ${can.length} colis pour un lot` : 'Tous déjà dans un lot'}</button></div>`; })}</div></div>` : null}
-    ${chosen.length ? html`<div class="scan"><h2>Nouveau lot de ${chosen.length} colis</h2><p>${dec(tt.total_weight_kg)} kg · ${dec(tt.total_volume_m3, 3)} m³</p><div class="row"><div style=${{ flex: '1 1 240px' }}><${Field} as="select" id="lot-to" label="Lieu d’arrivée du lot" value=${via} onChange=${e => setVia(e.target.value)}><option value="">Choisir</option>${d.agencies.filter(a => a.id !== me.id).map(a => html`<option key=${a.id} value=${a.id}>${a.code} · ${a.name}${a.is_warehouse_hub ? ' (entrepôt)' : ''}</option>`)}</${Field}></div>
+    ${late.length ? html`<div class="panel"><h2>${plural(late.length, 'colis non retiré', 'colis non retirés')} depuis plus de ${C.LATE_DAYS} jours</h2><ul class="list">${late.map(s => html`<li key=${s.id} style=${{ alignItems: 'center' }}><span><button class="link code" onClick=${() => open(s.id)}>${s.tracking_code}</button> ${C.owner(s)}, ${C.daysHere(s)} jours</span><span class="row"><${Wa} d=${d} s=${s}/>${s.returning ? null : html`<button class="btn small" onClick=${() => act(x => C.report(x, u, s.id, 'unclaimed', ''), true)}>Renvoyer à l’expéditeur</button>`}</span></li>`)}</ul></div>` : null}
+    ${Object.keys(groups).length ? html`<div class="col"><div class="row between"><h2>À faire partir, par destination</h2>${hub && all.length ? html`<button class="btn small" onClick=${() => { setSel(Object.fromEntries(all.map(i => [i, true]))); setVia(hub.id); }}>Tout envoyer vers ${hub.code} (${all.length})</button>` : null}</div><div class="grid2">${Object.entries(groups).map(([to, g]) => { const can = rows.filter(s => s.destination_agency_id === to && free.has(s.id)); return html`<div class="panel" key=${to}><div class="row between"><b class="price">${ag(d, to).code}</b><span>${ag(d, to).name}</span></div><p>${Object.entries(g).map(([c, n]) => `${n} colis de ${c}`).join(', ')}</p><button class="btn small" disabled=${!can.length} onClick=${() => { setSel(Object.fromEntries(can.map(s => [s.id, true]))); setVia(to); }}>${can.length ? `Sélectionner ${can.length} colis pour un lot` : 'Tous déjà dans un lot'}</button></div>`; })}</div></div>` : null}
+    ${chosen.length ? html`<div class="scan"><h2>Nouveau lot de ${chosen.length} colis</h2><p>${dec(tt.total_weight_kg)} kg · ${dec(tt.total_volume_m3, 3)} m³</p><div class="row"><div style=${{ flex: '1 1 240px' }}><${Field} as="select" id="lot-to" label="Lieu d’arrivée du lot" value=${via} onChange=${e => setVia(e.target.value)}><option value="">Choisir</option>${d.agencies.filter(a => a.id !== me.id).map(a => html`<option key=${a.id} value=${a.id}>${a.code} · ${a.name}${a.is_warehouse_hub ? ' (tri)' : ''}</option>`)}</${Field}></div>
       ${price ? html`<p>Prix pro HT<br/><b class="price">${eur(price)}</b></p>` : null}</div><div class="row"><button class="btn main" disabled=${!via} onClick=${() => { if (act(x => C.createTrip(x, me.id, via, ids), true).ok) { setSel({}); setVia(''); } }}>Publier dans la bourse</button><button class="btn" onClick=${() => setSel({})}>Annuler</button></div></div>` : null}
-    <div class="col"><div class="filters"><${Field} id="st-q" label="Recherche" placeholder="Numéro ou nom" value=${q} onInput=${e => setQ(e.target.value)}/><${Codes} d=${d} id="st-o" label="Agence d’origine" v=${o} set=${setO} all="Toutes"/><${Codes} d=${d} id="st-t" label="Agence de destination" v=${t} set=${setT} all="Toutes"/></div>
+    <div class="col"><div class="filters"><${Field} id="st-q" label="Recherche" placeholder="Nom, téléphone, numéro" value=${q} onInput=${e => setQ(e.target.value)}/><${Codes} d=${d} id="st-o" label="Agence d’origine" v=${o} set=${setO} all="Toutes"/><${Codes} d=${d} id="st-t" label="Agence de destination" v=${t} set=${setT} all="Toutes"/></div>
     <${Table} cols=${cols} rows=${rows} empty="Aucun colis en stock avec ces filtres."/></div></div>`;
 }
 function Shipments({ d, open, all, u }) {
   const [o, setO] = useState(''), [t, setT] = useState(''), [q, setQ] = useState(''), [st, setSt] = useState('');
   const mine = all ? d.shipments : d.shipments.filter(s => s.origin_agency_id === u.agency_id || s.destination_agency_id === u.agency_id || d.scan_logs.some(l => l.shipment_id === s.id && l.agency_id === u.agency_id) || s.heading_to === u.agency_id);
-  const rows = mine.filter(s => (!o || s.origin_agency_id === o) && (!t || s.destination_agency_id === t) && (!st || s.status === st) && match(s, q)).sort(by(s => s.created_at));
-  const cost = all ? C.costs(d) : null;
-  const extra = all ? [['Prix client', s => html`<span class="num">${eur(s.client_price_paid)}</span>`], ['Coût pro', s => html`<span class="num">${eur(cost[s.id] || 0)}</span>`], ['Marge', s => html`<b class="num">${eur((s.payment_status === 'refunded' ? 0 : s.client_price_paid) - (cost[s.id] || 0))}</b>`]] : [['Paiement', s => html`<${Tag} k=${s.payment_status} map=${C.PAY}/>`]];
-  return html`<div class="col" style=${{ gap: 20 }}><h1>${all ? 'Tous les colis' : 'Envois de l’agence'}</h1><div class="filters"><${Field} id="en-q" label="Recherche" placeholder="Numéro ou nom" value=${q} onInput=${e => setQ(e.target.value)}/>
-    <${Field} as="select" id="en-s" label="Statut" value=${st} onChange=${e => setSt(e.target.value)}><option value="">Tous</option>${Object.entries(C.STATUS).map(([k, v]) => html`<option key=${k} value=${k}>${v}</option>`)}</${Field}><${Codes} d=${d} id="en-o" label="Agence d’origine" v=${o} set=${setO} all="Toutes"/><${Codes} d=${d} id="en-t" label="Agence de destination" v=${t} set=${setT} all="Toutes"/></div>
+  const rows = mine.filter(s => (!o || s.origin_agency_id === o) && (!t || s.destination_agency_id === t) && (!st || (st === 'issue' ? s.incident || s.returning : s.status === st)) && match(d, s, q)).sort(by(s => s.created_at));
+  const cost = all ? C.costs(d) : null, gain = s => (s.status === 'cancelled' ? 0 : s.client_price_paid) - (cost[s.id] || 0);
+  const extra = all ? [['Prix client', s => html`<span class="num">${eur(s.client_price_paid)}</span>`], ['Coût pro', s => html`<span class="num">${eur(cost[s.id] || 0)}</span>`], ['Marge', s => html`<b class="num">${eur(gain(s))}</b>`]] : [['Paiement', s => html`<${Tag} k=${C.order(d, s.order_id).payment_status} map=${C.PAY}/>`]];
+  return html`<div class="col" style=${{ gap: 20 }}><h1>${all ? 'Tous les colis' : 'Envois de l’agence'}</h1><div class="filters"><${Field} id="en-q" label="Recherche" placeholder="Nom, téléphone, numéro" value=${q} onInput=${e => setQ(e.target.value)}/>
+    <${Field} as="select" id="en-s" label="Statut" value=${st} onChange=${e => setSt(e.target.value)}><option value="">Tous</option><option value="issue">Imprévus et retours</option>${Object.entries(C.STATUS).map(([k, v]) => html`<option key=${k} value=${k}>${v}</option>`)}</${Field}><${Codes} d=${d} id="en-o" label="Agence d’origine" v=${o} set=${setO} all="Toutes"/><${Codes} d=${d} id="en-t" label="Agence de destination" v=${t} set=${setT} all="Toutes"/></div>
     <${Table} cols=${colsFor(d, open, extra)} rows=${rows} empty="Aucun colis ne correspond à ces filtres."/></div>`;
 }
 function Trips({ d, act, from, admin }) {
@@ -156,16 +206,26 @@ function PriceEdit({ t, act }) {
   const save = () => { const n = numb(v); if (n > 0 && n !== t.carrier_price_pro) act(x => { C.trip(x, t.id).carrier_price_pro = C.r2(n); return { ok: true, tone: 'ok', title: `Prix de ${t.trip_code} modifié` }; }, true); else set(String(t.carrier_price_pro).replace('.', ',')); };
   return html`<input id=${'price-' + t.id} style=${{ width: 100 }} inputMode="decimal" aria-label=${'Prix pro de ' + t.trip_code} value=${v} onInput=${e => set(e.target.value)} onBlur=${save} onKeyDown=${e => e.key === 'Enter' && e.target.blur()}/>`;
 }
-function ParcelModal({ d, act, sid, close, label, admin }) {
-  const s = d.shipments.find(x => x.id === sid), to = ag(d, s.destination_agency_id);
-  return html`<${Modal} title=${s.tracking_code} close=${close}><div class="row"><${Tag} k=${s.status} map=${C.STATUS}/><${Tag} k=${s.payment_status} map=${C.PAY}/><b>${eur(s.client_price_paid)}</b><span>${dec(s.weight_kg)} kg · ${s.length_cm} × ${s.width_cm} × ${s.height_cm} cm · volumétrique ${dec(s.volumetric_weight_kg)} kg</span></div>
-    <div class="grid2"><p><b>De ${s.sender_name}</b><br/>${s.sender_address}<br/>${s.sender_postal_code} ${s.sender_city}<br/>${s.sender_phone}<br/>${s.origin_agency_code} · ${s.origin_agency_name}</p><p><b>Vers ${s.recipient_name}</b><br/>${s.recipient_address}<br/>${s.recipient_postal_code} ${s.recipient_city}<br/>${s.recipient_phone}<br/>${to.code} · ${to.name}</p></div>
-    <ul class="hist">${d.scan_logs.filter(l => l.shipment_id === sid).reverse().map(l => html`<li key=${l.id}><span class="soft num">${when(l.created_at)}</span><span>${EV[l.action]}, ${ag(d, l.agency_id)?.code || ''} <small>par ${C.user(d, l.user_id)?.name}</small></span></li>`)}</ul>
-    <div class="row"><button class="btn main" onClick=${label}>Étiquette et reçu</button>${s.payment_status === 'pending' ? html`<button class="btn" onClick=${() => act(x => C.setPayment(x, sid, 'paid'))}>Encaisser ${eur(s.client_price_paid)}</button>` : null}${admin && s.payment_status === 'paid' ? html`<button class="btn" onClick=${() => act(x => C.setPayment(x, sid, 'refunded'))}>Marquer remboursé</button>` : null}</div></${Modal}>`;
+const PROBLEMS = [['damaged', 'Abîmé', 'Le colis continue, le dommage est noté.'], ['lost', 'Perdu', 'Le colis sort du stock jusqu’à ce qu’il soit retrouvé.'], ['refused', 'Refusé par le client', 'Le colis repart vers l’expéditeur.'], ['unclaimed', 'Jamais retiré', 'Le colis repart vers l’expéditeur.']];
+function ParcelModal({ d, act, sid, close, print, u }) {
+  const s = C.parcel(d, sid), o = C.order(d, s.order_id), to = ag(d, s.destination_agency_id), from = ag(d, s.origin_agency_id), sib = C.live(d, o.id);
+  const [view, setView] = useState(''), [r, setR] = useState(null), [f, setF] = useState({}), [kind, setKind] = useState('damaged'), [note, setNote] = useState('');
+  const go = fn => { const x = act(fn); setR(x); if (x.ok) setView(''); }, start = who => { setF({ who, name: s[who + '_name'], phone: s[who + '_phone'], address: s[who + '_address'], postal_code: s[who + '_postal_code'], city: s[who + '_city'], email: '' }); setR(null); setView('edit'); };
+  const closed = ['delivered', 'cancelled'].includes(s.status), here = u && s.status === 'arrived_at_agency' && s.destination_agency_id === u.agency_id && !s.returning;
+  const who = (k, t) => html`<p><b>${t} ${s[k + '_name']}</b><br/>${s[k + '_address'] ? html`${s[k + '_address']}<br/>` : null}${s[k + '_postal_code']} ${s[k + '_city']}<br/>${s[k + '_phone']}${u && !closed ? html`<br/><button class="link" onClick=${() => start(k)}>Corriger</button>` : null}</p>`;
+  return html`<${Modal} title=${s.tracking_code} close=${close}><div class="row"><${StatusTag} s=${s}/><${Tag} k=${o.payment_status} map=${C.PAY}/><b>${eur(s.client_price_paid)}</b><span>${dec(s.weight_kg)} kg · ${s.length_cm} × ${s.width_cm} × ${s.height_cm} cm · volumétrique ${dec(s.volumetric_weight_kg)} kg</span></div>
+    <${Result} r=${r}/>${s.incident ? html`<div class="res warn row between"><b>${PROBLEMS.find(p => p[0] === s.incident.type)[1]}${s.incident.note ? ' : ' + s.incident.note : ''}</b>${s.incident.type === 'damaged' ? html`<button class="btn small" onClick=${() => go(x => C.closeIncident(x, sid))}>Clore l’incident</button>` : null}</div>` : null}
+    ${view === 'edit' ? html`<form class="scan" onSubmit=${e => { e.preventDefault(); go(x => C.editContact(x, u, sid, f.who, f)); }}><h3>Corriger ${f.who === 'sender' ? 'l’expéditeur' : 'le destinataire'}${sib.length > 1 ? ' (pour tout l’envoi)' : ''}</h3><div class="fields">${[['name', 'Nom', 's3'], ['phone', 'Téléphone', 's3'], ['address', 'Adresse', ''], ['postal_code', 'Code postal', 's3'], ['city', 'Ville', 's3']].map(([k, l, c]) => html`<${Field} key=${k} id=${'ed-' + k} label=${l} cls=${c} value=${f[k]} onInput=${e => setF({ ...f, [k]: e.target.value })} autoComplete="off"/>`)}</div><div class="row"><button class="btn main">Enregistrer</button><button type="button" class="btn" onClick=${() => setView('')}>Annuler</button></div></form>`
+    : view === 'problem' ? html`<form class="scan" onSubmit=${e => { e.preventDefault(); go(x => C.report(x, u, sid, kind, note)); }}><h3>Quel est le problème ?</h3><div class="opts">${PROBLEMS.filter(p => here || p[0] === 'damaged' || p[0] === 'lost').map(([k, t]) => html`<label key=${k}><input type="radio" name="pb" id=${'pb-' + k} checked=${kind === k} onChange=${() => setKind(k)}/><span>${t}</span></label>`)}</div><p>${PROBLEMS.find(p => p[0] === kind)[2]}</p><${Field} id="pb-note" label="Précisions (facultatif)" value=${note} onInput=${e => setNote(e.target.value)} autoComplete="off"/><div class="row"><button class="btn main">Confirmer</button><button type="button" class="btn" onClick=${() => setView('')}>Annuler</button></div></form>`
+    : view === 'cancel' ? html`<div class="scan"><h3>Annuler ce colis ?</h3><p>${o.payment_status === 'paid' ? 'Son prix sera noté comme remboursé dans la caisse.' : 'Rien n’a été encaissé.'}${sib.length > 1 ? ' Les autres colis de l’envoi ne changent pas.' : ''}</p><div class="row"><button class="btn main" onClick=${() => go(x => C.cancelParcel(x, u, sid, ''))}>Oui, annuler le colis</button><button class="btn" onClick=${() => setView('')}>Non, le garder</button></div></div>`
+    : html`<div class="row"><button class="btn main" onClick=${() => print({ o: o.id, only: s.returning ? sid : null })}>${s.returning ? 'Étiquette de retour' : 'Étiquettes et reçu'}</button>${!closed && s.status !== 'lost' ? html`<${Wa} d=${d} s=${s} cls="btn"/>` : null}
+      ${u && s.status === 'lost' ? html`<button class="btn" onClick=${() => go(x => C.foundHere(x, u, sid))}>Retrouvé ici</button>` : null}${u && !closed && s.status !== 'lost' ? html`<button class="btn" onClick=${() => { setR(null); setKind('damaged'); setView('problem'); }}>Signaler un problème</button>` : null}${u && s.status === 'created' && s.origin_agency_id === u.agency_id ? html`<button class="btn" onClick=${() => { setR(null); setView('cancel'); }}>Annuler le colis</button>` : null}</div>`}
+    <div class="grid2">${who('sender', 'De')}${who('recipient', 'Vers')}</div><p class="soft">${o.order_code}${sib.length > 1 ? `, ${sib.length} colis` : ''} · ${s.returning ? `Retour de ${ag(d, o.destination_agency_id).code} ${ag(d, o.destination_agency_id).name}` : `${from.code} ${from.name}`} → ${to.code} ${to.name}${o.contents ? html`<br/>Contenu déclaré : ${o.contents}, ${eur(o.declared_value)}` : null}</p>
+    <ul class="hist">${d.scan_logs.filter(l => l.shipment_id === sid).reverse().map(l => html`<li key=${l.id}><span class="soft num">${when(l.created_at)}</span><span>${EV[l.action]}, ${ag(d, l.agency_id)?.code || ''} <small>par ${C.user(d, l.user_id)?.name}${l.note ? `. ${l.note}` : ''}</small></span></li>`)}</ul></${Modal}>`;
 }
 
 /* ================= TRANSPORTEUR : ne lit que C.carrierTrips() ================= */
-const gps = a => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(`${a.address}, ${a.postal_code} ${a.city}`);
+const gps = a => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(`${a.address}, ${a.postal_code} ${a.city}, ${C.COUNTRIES[a.country].name}`);
 const Place = ({ t, a }) => html`<p><b>${t} : ${a.name} (${a.code})</b><br/>${a.address}, ${a.postal_code} ${a.city}<br/><span class="soft">${a.phone} · ${a.hours}</span></p>`;
 function Market({ trips, act, u }) {
   const [sort, setSort] = useState('new'), [from, setFrom] = useState('');
@@ -196,43 +256,47 @@ function History({ trips }) {
     <${Table} empty="Vos missions livrées apparaîtront ici." rows=${h} cols=${[['Mission', t => html`<span class="code">${t.trip_code}</span>`], ['Trajet', t => html`<b>${t.from.code} → ${t.to.code}</b>`], ['Colis', t => t.parcel_count], ['Livré le', t => when(t.delivered_at)], ['Reçu par', t => t.receiver], ['Prix pro HT', t => html`<b class="num">${eur(t.carrier_price_pro)}</b>`], ['Paiement', t => html`<${Tag} k=${t.status} map=${{ delivered: 'À payer', paid: 'Payé' }}/>`]]}/></div>`;
 }
 
+
 /* ================= ADMIN ================= */
 function Overview({ d, reset }) {
-  const [sure, setSure] = useState(false), c = C.costs(d), inc = d.shipments.filter(s => s.payment_status !== 'refunded').reduce((n, s) => n + s.client_price_paid, 0), out = Object.values(c).reduce((a, b) => a + b, 0), due = d.shipments.filter(s => s.payment_status === 'pending').reduce((n, s) => n + s.client_price_paid, 0);
-  const max = Math.max(1, ...Object.keys(C.STATUS).map(k => d.shipments.filter(s => s.status === k).length));
-  return html`<div class="col" style=${{ gap: 28 }}><h1>${eur(inc - out)} de marge sur ${d.shipments.length} colis</h1><div class="kpis"><div><b>${eur(inc)}</b>prix clients</div><div><b>${eur(out)}</b>coût transport pro HT</div><div><b>${eur(due)}</b>reste à encaisser</div><div><b>${d.trips.filter(t => t.status === 'open').length}</b>en attente d’un transporteur (lots)</div></div>
-    <p class="soft">Le coût ne compte que les lots acceptés, répartis selon le poids. La TVA n’est pas calculée.</p>
-    <div class="grid2"><div class="col"><h2>Où en sont les colis</h2>${Object.entries(C.STATUS).map(([k, t]) => { const n = d.shipments.filter(s => s.status === k).length; return html`<div key=${k}><div class="row between"><span>${t}</span><b>${n}</b></div><div class="bar"><i style=${{ width: 100 * n / max + '%' }}></i></div></div>`; })}</div>
-    <div class="col"><h2>Stock par site</h2><ul class="list">${d.agencies.map(a => html`<li key=${a.id}><span><b>${a.code}</b> ${a.name}</span><b>${C.stockOf(d, a.id).length} colis</b></li>`)}</ul></div></div>
+  const [sure, setSure] = useState(false), c = C.costs(d), ok = d.shipments.filter(s => s.status !== 'cancelled'), sum = l => l.reduce((n, s) => n + s.client_price_paid, 0), inc = sum(ok), out = Object.values(c).reduce((a, b) => a + b, 0), due = sum(ok.filter(s => C.order(d, s.order_id).payment_status === 'pending'));
+  const st = Object.entries(C.STATUS).map(([k, t]) => [t, d.shipments.filter(s => s.status === k).length]), max = Math.max(1, ...st.map(x => x[1])), way = d.shipments.filter(s => s.status === 'in_transit').length, pb = d.shipments.filter(s => (s.incident || s.returning) && !['delivered', 'cancelled'].includes(s.status));
+  return html`<div class="col" style=${{ gap: 28 }}><h1>${eur(inc - out)} de marge sur ${ok.length} colis</h1><div class="kpis"><div><b>${eur(inc)}</b>prix clients</div><div><b>${eur(out)}</b>coût transport pro HT</div><div><b>${eur(due)}</b>reste à encaisser</div><div><b>${pb.length}</b>${pb.length > 1 ? 'imprévus ou retours' : 'imprévu ou retour'}</div></div>
+    <p class="soft">Montants en euros, dirhams convertis au taux de la page Tarifs. Le coût ne compte que les lots acceptés, répartis selon le poids. La TVA n’est pas calculée.</p>
+    <div class="net"><div class="col"><h2>${way} colis sur la route</h2><${NetMap} d=${d} live/><small>À côté de chaque site, son stock. Sur chaque trait, les colis en transit.</small></div><div class="col"><h2>Où en sont les colis</h2>${st.map(([t, n]) => html`<div key=${t}><div class="row between"><span>${t}</span><b>${n}</b></div><div class="bar"><i style=${{ width: 100 * n / max + '%' }}></i></div></div>`)}</div></div>
     <div class="demo"><p>Les données de démonstration restent dans ce navigateur.</p><div class="row">${sure ? html`<button class="btn main" onClick=${() => { reset(); setSure(false); }}>Oui, tout effacer</button><button class="btn" onClick=${() => setSure(false)}>Garder mes données</button>` : html`<button class="btn" onClick=${() => setSure(true)}>Recharger la démonstration</button>`}</div></div></div>`;
 }
-const AB = { name: '', code: '', is_warehouse_hub: false, address: '', postal_code: '', city: '', phone: '', hours: '' };
+const AB = { name: '', code: '', is_warehouse_hub: false, address: '', postal_code: '', city: '', country: 'MA', phone: '', hours: '' };
 function Agencies({ d, act }) {
   const [f, setF] = useState(null), [e, setE] = useState('');
   const save = ev => {
-    ev.preventDefault(); const code = f.code.trim().toUpperCase();
-    if (!/^[A-Z0-9]+-[0-9]{2,}$/.test(code)) return setE('Code attendu : lettres, tiret, chiffres. Exemple : AG-03');
+    ev.preventDefault(); const code = f.code.trim().toUpperCase(), old = f.id && ag(d, f.id);
+    if (!/^[A-Z0-9]+-[0-9]{2,}$/.test(code)) return setE('Code attendu : lettres, tiret, chiffres. Exemple : AG-06');
     if (d.agencies.some(a => a.code === code && a.id !== f.id)) return setE('Ce code existe déjà.');
-    if (!f.name.trim() || !f.address.trim() || !f.city.trim() || !/^\d{5}$/.test(f.postal_code)) return setE('Nom, adresse, ville et code postal à 5 chiffres sont nécessaires.');
-    act(x => { if (f.id) Object.assign(ag(x, f.id), f, { code }); else { const id = 'a' + Date.now(); x.agencies.push({ ...f, id, code }); x.users.push({ id: 'u' + id, role: 'agent', name: 'Agent ' + f.name.trim(), email: '', phone: '', agency_id: id, company_name: null }); } return { ok: true, tone: 'ok', title: `${code} enregistré`, text: f.id ? '' : 'Un agent a été créé pour ce site.' }; }, true); setF(null); setE('');
+    if (!f.name.trim() || !f.address.trim() || !f.city.trim()) return setE('Le nom, l’adresse et la ville sont nécessaires.');
+    if (old && old.country !== f.country && d.shipments.some(s => s.origin_agency_id === f.id || s.destination_agency_id === f.id)) return setE('Ce site a déjà des colis : son pays ne peut plus changer. Créez un nouveau site.');
+    act(x => { const n = { ...f, code, city: f.city.trim() }; if (f.id) Object.assign(ag(x, f.id), n); else { const id = 'a' + Date.now(); x.agencies.push({ ...n, id }); x.users.push({ id: 'u' + id, role: 'agent', name: 'Agent ' + f.name.trim(), email: '', phone: '', agency_id: id, company_name: null }); } return { ok: true, tone: 'ok', title: `${code} enregistré`, text: f.id ? '' : 'Un agent a été créé pour ce site.' }; }, true); setF(null); setE('');
   };
-  const F = (k, l, c) => html`<${Field} id=${'ag-' + k} label=${l} cls=${c} value=${f[k]} onInput=${x => setF({ ...f, [k]: x.target.value })}/>`;
+  const F = (k, l, c, x = {}) => html`<${Field} id=${'ag-' + k} label=${l} cls=${c} value=${f[k]} onInput=${y => setF({ ...f, [k]: y.target.value })} ...${x}/>`;
   return html`<div class="col" style=${{ gap: 20 }}><div class="row between"><h1>Agences et entrepôts</h1><button class="btn main" onClick=${() => setF(AB)}>Ajouter un site</button></div>
-    <${Table} rows=${d.agencies} cols=${[['Code', a => html`<b>${a.code}</b>`], ['Nom', a => a.name], ['Type', a => a.is_warehouse_hub ? 'Entrepôt' : 'Agence'], ['Adresse', a => `${a.address}, ${a.postal_code} ${a.city}`], ['Horaires', a => a.hours], ['', a => html`<button class="btn small" onClick=${() => setF({ ...a })}>Modifier</button>`]]}/>
-    ${f ? html`<${Modal} title=${f.id ? f.code : 'Nouveau site'} close=${() => { setF(null); setE(''); }}><form class="fields" onSubmit=${save}>${F('name', 'Nom complet', 's4')}${F('code', 'Code', 's2')}${F('address', 'Adresse', '')}${F('postal_code', 'Code postal', 's2')}${F('city', 'Ville', 's4')}${F('phone', 'Téléphone', 's3')}${F('hours', 'Horaires', 's3')}
+    <${Table} rows=${d.agencies} cols=${[['Code', a => html`<b>${a.code}</b>`], ['Nom', a => a.name], ['Type', a => a.is_warehouse_hub ? 'Entrepôt' : 'Agence'], ['Pays', a => C.COUNTRIES[a.country].name], ['Adresse', a => `${a.address}, ${a.postal_code} ${a.city}`], ['Horaires', a => a.hours], ['', a => html`<button class="btn small" onClick=${() => setF({ ...a })}>Modifier</button>`]]}/>
+    ${f ? html`<${Modal} title=${f.id ? f.code : 'Nouveau site'} close=${() => { setF(null); setE(''); }}><form class="fields" onSubmit=${save}>${F('name', 'Nom complet', 's4')}${F('code', 'Code', 's2')}
+      <${Field} as="select" id="ag-country" label="Pays" cls="s3" value=${f.country} onChange=${x => setF({ ...f, country: x.target.value })}>${Object.entries(C.COUNTRIES).map(([k, c]) => html`<option key=${k} value=${k}>${c.name}</option>`)}</${Field}>${F('city', 'Ville', 's3', { list: 'ag-cities', hint: CARTE.cities[f.city.trim()] ? 'Placée sur la carte' : 'Choisissez dans la liste pour la placer sur la carte' })}<datalist id="ag-cities">${Object.keys(CARTE.cities).filter(c => CARTE.cities[c][0] === f.country).map(c => html`<option key=${c} value=${c}/>`)}</datalist>
+      ${F('address', 'Adresse', 's4')}${F('postal_code', 'Code postal', 's2')}${F('phone', 'Téléphone', 's3')}${F('hours', 'Horaires', 's3')}
       <label class="row"><input id="ag-hub" type="checkbox" checked=${f.is_warehouse_hub} onChange=${x => setF({ ...f, is_warehouse_hub: x.target.checked })}/>Entrepôt de regroupement et dispatch</label>${e ? html`<p class="bad" role="alert">${e}</p>` : null}<button class="btn main">Enregistrer</button></form></${Modal}>` : null}</div>`;
 }
 function Tariffs({ d, act }) {
-  const [t, setT] = useState(() => JSON.parse(JSON.stringify(d.tariffs), (k, v) => typeof v === 'number' ? String(v).replace('.', ',') : v)), [bad, setBad] = useState(false);
+  const [t, setT] = useState(() => JSON.parse(JSON.stringify(d.tariffs), (k, v) => typeof v === 'number' ? String(v).replace('.', ',') : v)), [bad, setBad] = useState(false), Z = ['national', 'europe', 'maroc'];
   const I = (path, l, id) => html`<input id=${id} aria-label=${l} inputMode="decimal" value=${path.reduce((o, k) => o[k], t)} onInput=${e => { const n = structuredClone(t); path.slice(0, -1).reduce((o, k) => o[k], n)[path.at(-1)] = e.target.value; setT(n); setBad(false); }}/>`;
   const save = e => {
     e.preventDefault(); const n = JSON.parse(JSON.stringify(t), (k, v) => typeof v === 'string' ? numb(v) : v);
-    if (n.client.rows.some(r => !(r.max > 0 && r.local > 0 && r.national > 0)) || n.client.rows.some((r, i, a) => i && r.max <= a[i - 1].max)) return setBad(true);
-    act(x => { x.tariffs = n; return { ok: true, tone: 'ok', title: 'Tarifs enregistrés', text: 'Ils s’appliquent aux prochains colis et lots.' }; }, true);
+    if (!(n.mad > 0) || n.client.rows.some((r, i, a) => !(r.max > 0) || Z.some(z => !(r[z] > 0)) || (i && r.max <= a[i - 1].max))) return setBad(true);
+    act(x => { x.tariffs = n; return { ok: true, tone: 'ok', title: 'Tarifs enregistrés', text: 'Ils s’appliquent aux prochains envois et lots.' }; }, true);
   };
-  return html`<form class="col" style=${{ gap: 24 }} onSubmit=${save}><h1>Tarifs</h1><div class="grid2"><div class="col"><h2>Particuliers</h2><table><thead><tr><th>Jusqu’à (kg)</th><th>Local (€)</th><th>National (€)</th></tr></thead><tbody>${t.client.rows.map((r, i) => html`<tr key=${i}>${['max', 'local', 'national'].map(k => html`<td key=${k}>${I(['client', 'rows', i, k], `Ligne ${i + 1}, ${k}`, `tc-${i}-${k}`)}</td>`)}</tr>`)}<tr><td>Par kg en plus</td><td>${I(['client', 'extra', 'local'], 'Supplément local', 'tc-xl')}</td><td>${I(['client', 'extra', 'national'], 'Supplément national', 'tc-xn')}</td></tr></tbody></table><small>Le tarif local s’applique quand départ et arrivée sont dans le même département. Le poids retenu est le plus grand entre réel et volumétrique.</small></div>
-    <div class="col"><h2>Transporteurs (HT)</h2><table><tbody>${[['hub', 'Forfait par lot via un entrepôt'], ['direct', 'Forfait par lot entre agences'], ['kg', 'Par kg'], ['m3', 'Par m³']].map(([k, l]) => html`<tr key=${k}><td>${l}</td><td style=${{ width: 130 }}>${I(['pro', k], l, 'tp-' + k)}</td></tr>`)}</tbody></table><small>Le prix de chaque lot encore disponible se modifie aussi dans Missions.</small></div></div>
-    ${bad ? html`<p class="bad" role="alert">Les prix doivent être supérieurs à 0 et les poids doivent augmenter ligne après ligne.</p>` : null}<div><button class="btn main">Enregistrer les tarifs</button></div></form>`;
+  return html`<form class="col" style=${{ gap: 24 }} onSubmit=${save}><div><h1>Tarifs</h1><p class="soft">Prix fictifs, à remplacer par les vôtres.</p></div><div class="col"><h2>Clients au guichet, par colis (€)</h2><table><thead><tr><th>Jusqu’à (kg)</th><th>Même pays</th><th>Europe</th><th>Europe–Maroc</th></tr></thead><tbody>${t.client.rows.map((r, i) => html`<tr key=${i}>${['max', ...Z].map(k => html`<td key=${k}>${I(['client', 'rows', i, k], `Ligne ${i + 1}, ${k}`, `tc-${i}-${k}`)}</td>`)}</tr>`)}<tr><td>Par kg en plus</td>${Z.map(z => html`<td key=${z}>${I(['client', 'extra', z], `Supplément ${z}`, 'tc-x-' + z)}</td>`)}</tr></tbody></table><small>Le poids retenu est le plus grand entre la balance et le poids volumétrique.</small></div>
+    <div class="grid2"><div class="col"><h2>Transporteurs, par lot (€ HT)</h2><table><tbody>${[['hub', 'Forfait via un entrepôt'], ['direct', 'Forfait entre agences'], ['sea', 'Traversée Europe–Maroc'], ['kg', 'Par kg'], ['m3', 'Par m³']].map(([k, l]) => html`<tr key=${k}><td>${l}</td><td style=${{ width: 130 }}>${I(['pro', k], l, 'tp-' + k)}</td></tr>`)}</tbody></table></div>
+    <div class="col"><h2>Dirhams</h2><${Field} id="t-mad" label="1 € vaut (DH)" inputMode="decimal" value=${t.mad} onInput=${e => { setT({ ...t, mad: e.target.value }); setBad(false); }} hint="Les agences au Maroc encaissent en dirhams, arrondis au dirham supérieur. Taux indicatif, à mettre à jour."/></div></div>
+    ${bad ? html`<p class="bad" role="alert">Les prix et le taux doivent être supérieurs à 0, et les poids doivent augmenter ligne après ligne.</p>` : null}<div><button class="btn main">Enregistrer les tarifs</button></div></form>`;
 }
 function Journal({ d }) {
   return html`<div class="col" style=${{ gap: 28 }}><h1>Journal</h1><div class="col"><h2>Messages aux clients (simulés, rien n’est envoyé)</h2><${Table} empty="Aucun message." rows=${[...d.notifications].reverse()} cols=${[['Date', n => html`<span class="num">${when(n.created_at)}</span>`], ['Vers', n => html`${n.to_phone}<br/><small>${n.to_email}</small>`], ['Message', n => n.message]]}/></div>
@@ -241,13 +305,13 @@ function Journal({ d }) {
 
 /* ================= APPLICATION ================= */
 const VIEWS = {
-  agence: [['nouveau', 'Nouveau colis'], ['scan', 'Scanner'], ['stock', 'Stock'], ['envois', 'Envois'], ['lots', 'Lots']],
+  agence: [['guichet', 'Guichet'], ['scan', 'Scanner'], ['stock', 'Stock'], ['envois', 'Envois'], ['lots', 'Lots'], ['caisse', 'Caisse']],
   transporteur: [['bourse', 'Lots disponibles'], ['tournee', 'Ma tournée'], ['historique', 'Historique']],
   admin: [['synthese', 'Synthèse'], ['colis', 'Colis'], ['missions', 'Missions'], ['agences', 'Agences'], ['tarifs', 'Tarifs'], ['journal', 'Journal']]
 };
 const readHash = () => { const [a, b] = location.hash.slice(1).split('-'); const v = VIEWS[a]; return v ? [a, v.some(x => x[0] === b) ? b : v[0][0]] : ['client', '']; };
 function App() {
-  const [d, setD] = useState(() => { const s = store.get(KEY, null); return s?.v === 1 ? s : C.seed(); }), cur = useRef(d);
+  const [d, setD] = useState(() => { const s = store.get(KEY, null); return s?.v === 2 ? s : C.seed(); }), cur = useRef(d);
   const [[space, tab], setR] = useState(readHash), [who, setWho] = useState(() => store.get('rc-who', {})), [toast, setToast] = useState(null), [modal, setModal] = useState(null);
   useEffect(() => { const h = () => { setR(readHash()); setModal(null); setToast(null); scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4500); return () => clearTimeout(t); }, [toast]);
@@ -255,17 +319,17 @@ function App() {
   /* Applique une opération sur une copie : en cas de refus, rien ne change. */
   const act = (fn, loud) => { const n = structuredClone(cur.current), r = fn(n); if (r.ok) put(n); if (loud) setToast(r); return r; };
   const role = { agence: 'agent', transporteur: 'carrier' }[space], list = role ? d.users.filter(u => u.role === role) : [], u = list.find(x => x.id === who[space]) || list[0];
-  const open = id => setModal({ k: 'parcel', id }), label = id => setModal({ k: 'label', id });
+  const open = id => setModal({ k: 'parcel', id }), label = x => setModal({ k: 'print', ...x });
   let body;
-  if (space === 'agence') body = { nouveau: () => html`<${NewParcel} key=${u.id} d=${d} act=${act} u=${u} openLabel=${label}/>`, scan: () => html`<${Scan} key=${u.id} d=${d} act=${act} u=${u}/>`, stock: () => html`<${Stock} key=${u.id} d=${d} act=${act} u=${u} open=${open}/>`, envois: () => html`<${Shipments} key=${u.id} d=${d} u=${u} open=${open}/>`, lots: () => html`<${Trips} d=${d} act=${act} from=${u.agency_id}/>` }[tab]();
+  if (space === 'agence') body = { guichet: () => html`<${Desk} key=${u.id} d=${d} act=${act} u=${u} print=${label}/>`, caisse: () => html`<${Till} key=${u.id} d=${d} u=${u}/>`, scan: () => html`<${Scan} key=${u.id} d=${d} act=${act} u=${u}/>`, stock: () => html`<${Stock} key=${u.id} d=${d} act=${act} u=${u} open=${open}/>`, envois: () => html`<${Shipments} key=${u.id} d=${d} u=${u} open=${open}/>`, lots: () => html`<${Trips} d=${d} act=${act} from=${u.agency_id}/>` }[tab]();
   else if (space === 'transporteur') { const trips = C.carrierTrips(d, u.id); body = html`<${{ bourse: Market, tournee: Tour, historique: History }[tab]} trips=${trips} act=${act} u=${u}/>`; }
   else if (space === 'admin') body = { synthese: () => html`<${Overview} d=${d} reset=${() => { put(C.seed()); setToast({ tone: 'ok', title: 'Démonstration rechargée' }); }}/>`, colis: () => html`<${Shipments} d=${d} all open=${open}/>`, missions: () => html`<${Trips} d=${d} act=${act} admin/>`, agences: () => html`<${Agencies} d=${d} act=${act}/>`, tarifs: () => html`<${Tariffs} d=${d} act=${act}/>`, journal: () => html`<${Journal} d=${d}/>` }[tab]();
   return html`<header class="top"><div class="wrap"><a class="logo" href="#client"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 1l13 7v14l-13 7-13-7V8z" fill="#fff"/><path d="M15 15l13-7v14l-13 7z" fill="#c23b13"/><path d="M8 4.8l13 7V17l-3 1.6v-5L5 6.500z" fill="#1d2023"/></svg>${APP_NAME}</a>
       <nav class="spaces" aria-label="Espaces">${[['client', 'Suivi client'], ['agence', 'Agence'], ['transporteur', 'Transporteur'], ['admin', 'Admin']].map(([k, t]) => html`<a key=${k} href=${'#' + k} aria-current=${k === space ? 'page' : null}>${t}</a>`)}</nav></div></header>
     ${role ? html`<div class="who"><div class="wrap"><b>${role === 'agent' ? `${ag(d, u.agency_id).name} · ${ag(d, u.agency_id).code}` : u.company_name}</b><label htmlFor="who">Connecté en tant que<select id="who" value=${u.id} onChange=${e => { const n = { ...who, [space]: e.target.value }; setWho(n); store.set('rc-who', n); }}>${list.map(x => html`<option key=${x.id} value=${x.id}>${x.name}${x.agency_id ? ` (${ag(d, x.agency_id).code})` : ''}</option>`)}</select></label></div></div>` : null}
     ${VIEWS[space] ? html`<${Tabs} base=${space} items=${VIEWS[space]} cur=${tab}/><main class="wrap">${body}</main>` : html`<${Client} d=${d}/>`}
-    ${modal?.k === 'parcel' ? html`<${ParcelModal} d=${d} act=${act} sid=${modal.id} admin=${space === 'admin'} close=${() => setModal(null)} label=${() => label(modal.id)}/>` : null}
-    ${modal?.k === 'label' ? html`<${LabelModal} d=${d} s=${d.shipments.find(s => s.id === modal.id)} close=${() => setModal(null)}/>` : null}
+    ${modal?.k === 'parcel' ? html`<${ParcelModal} d=${d} act=${act} sid=${modal.id} key=${modal.id} u=${space === 'agence' ? u : null} close=${() => setModal(null)} print=${label}/>` : null}
+    ${modal?.k === 'print' ? html`<${PrintModal} d=${d} o=${C.order(d, modal.o)} only=${modal.only} close=${() => setModal(null)}/>` : null}
     <${Result} r=${toast} cls="toast"/>`;
 }
 ReactDOM.createRoot(document.getElementById('app')).render(html`<${App}/>`);

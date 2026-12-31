@@ -1,22 +1,25 @@
-# Prototype : transport et relais de colis inter-agences
+# Prototype : transport et relais de colis entre l'Europe et le Maroc
 
 Prototype interactif en React pour tester quatre espaces : suivi client, agence / entrepôt, transporteur et administration.
 
-Le nom « Votre enseigne », les couleurs, les agences et les tarifs sont provisoires. Toutes les données sont fictives.
+Le nom « Votre enseigne », les couleurs, les agences, les tarifs et le taux du dirham sont provisoires. Toutes les données sont fictives.
 
 ## Parcours à essayer
 
-1. **Agence, Nouveau colis** : « Remplir avec un exemple », puis enregistrer. L'étiquette 10×15 et le reçu client s'affichent.
-2. **Agence, Stock** : sélectionner les colis et publier un lot vers `HUB-01`.
-3. **Transporteur** : prendre le lot, scanner le chargement, valider le dépôt.
-4. **Agence, Scanner** : agent entrepôt pour le dispatch, puis agent Lyon pour l'arrivée et le retrait.
+1. **Agence, Guichet** : « Remplir avec un exemple », puis « Encaisser et valider ». Une étiquette par colis et un seul reçu pour le client.
+2. **Agence, Stock** : « Tout envoyer vers HUB-01 », puis « Publier dans la bourse ».
+3. **Transporteur** : prendre le lot, scanner le chargement, puis scanner et valider le dépôt.
+4. **Agence, Scanner** : agent entrepôt (Dispatch, puis Départ), puis agent Casablanca (Arrivée, puis Retrait client).
+5. **Imprévus** : ouvrir un colis depuis Stock ou Envois pour l'annuler, le corriger, ou signaler un problème.
+6. **Agence, Caisse** : encaissements et remboursements du jour, en euros ou en dirhams.
 
 Des boutons simulent les scans si vous n'avez pas de douchette.
 
 ## Limites
 
 - Les données restent dans le navigateur de chaque personne : rien n'est partagé entre appareils.
-- Il n'y a pas de vraie connexion ni de serveur. Les notifications sont simulées.
+- Il n'y a pas de vraie connexion ni de serveur. Les notifications sont simulées ; WhatsApp s'ouvre avec un message prêt, que l'agent envoie lui-même.
+- Le contenu et la valeur déclarés sont enregistrés, mais aucun document de douane n'est produit.
 - N'y saisissez pas de vraies informations de clients.
 
 ## Fichiers
@@ -25,8 +28,9 @@ Des boutons simulent les scans si vous n'avez pas de douchette.
 | --- | --- |
 | `index.html` | Page et bibliothèques |
 | `styles.css` | Couleurs (premier bloc) et mise en page |
-| `core.js` | Règles métier : prix, statuts, scans, lots, droits par rôle |
-| `ui.js` | Nom de l'application, étiquette, QR codes, scan |
+| `core.js` | Règles métier : prix, caisse, statuts, scans, lots, imprévus, droits par rôle |
+| `carte.js` | Fond de carte (Natural Earth, domaine public) et position des villes |
+| `ui.js` | Nom de l'application, étiquette, reçu, QR codes, scan, carte |
 | `app.js` | Écrans des quatre espaces |
 
 Aucune compilation. En local : `python3 -m http.server`, puis ouvrir `http://localhost:8000`. Tests des règles : `node tests/regles.test.js`.
